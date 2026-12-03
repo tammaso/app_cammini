@@ -36,17 +36,19 @@ body { background: var(--bg); color: var(--ink); font-family: var(--body); font-
   background: var(--panel); border-right: 1px solid var(--line);
   overflow-y: auto; min-width: 0;
   display: flex; flex-direction: column; gap: 22px;
-  padding-block: 24px 20px;
-  padding-left: max(22px, env(safe-area-inset-left, 0px));
-  padding-right: 22px;
+  /* i margini in variabili: l'intestazione li annulla per arrivare ai bordi (prima sul telefono usciva di 6 px) */
+  --pad-alto: 24px; --pad-s: max(22px, env(safe-area-inset-left, 0px)); --pad-d: 22px;
+  padding-block: var(--pad-alto) 20px;
+  padding-left: var(--pad-s);
+  padding-right: var(--pad-d);
 }
 .mapwrap { position: relative; min-width: 0; background: radial-gradient(ellipse at 50% 45%, #1b2a3d 0%, var(--space) 70%); }
 #map { position: absolute; inset: 0; }
 
-.eyebrow { font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin: 0 0 6px; }
-/* etichetta "Prototipo" su fondo verde */
-.eyebrow .prototipo { display: inline-block; padding: 3px 8px; border-radius: 4px; background: #4f9a6e; color: #ffffff; font-weight: 700; }
 h1 { font-family: var(--display); font-weight: 700; font-size: 34px; line-height: 1.05; margin: 0; text-wrap: balance; }
+/* il titolo su una riga sola (2026-11-23): la pagina lo rimpicciolisce finché ci sta (adattaTitolo); se neanche a
+   24 px ci sta, va a capo come prima */
+h1.una-riga { white-space: nowrap; }
 .meta { margin: 6px 0 0; color: var(--muted); font-size: 15px; }
 
 .card { display: flex; flex-direction: column; gap: 10px; }
@@ -68,6 +70,15 @@ h1 { font-family: var(--display); font-weight: 700; font-size: 34px; line-height
 .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .btn.primary:hover { filter: brightness(1.08); }
 .btn:disabled { opacity: .4; cursor: default; filter: none; }
+/* i pulsanti sotto la scheda con la loro icona (2026-11-23): «Vai al cammino» con la freccia tratteggiata,
+   «Torna al globo» blu con il globo */
+.btn { display: inline-flex; align-items: center; gap: 8px; }
+.btn svg { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.btn.globo { background: #1f5fbf; border-color: #1f5fbf; color: #ffffff; }
+.btn.globo:hover { background: #2a6fd6; border-color: #2a6fd6; }
+/* i due pulsanti sulla stessa riga, che si dividono (2026-11-23); vanno uno sotto l'altro, a tutta larghezza, solo
+   se non ci stanno (caratteri molto grandi) */
+.nav .btn { flex: 1 1 auto; justify-content: center; white-space: nowrap; padding-inline: 12px; }
 .btn:focus-visible, .stops button:focus-visible, .pin:focus-visible, .layers input:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .nav .count { margin-left: auto; color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
 
@@ -310,10 +321,25 @@ h1 { font-family: var(--display); font-weight: 700; font-size: 34px; line-height
   .seg button { padding: 7px 6px; font-size: 12px; }
   .polbox .leg { display: none; }
 }
+/* Telefono in orizzontale (poca altezza, 2026-11-23): prima pannello e legenda intera lasciavano alla carta metà dello
+   schermo, la legenda ne copriva metà e la panoramica non entrava. Pannello più stretto, pulsanti più piccoli per
+   restare affiancati, legenda ridotta ai pulsanti delle epoche come sul telefono, fascia in fondo più bassa. */
+@media (max-height: 500px) and (min-width: 761px) {
+  .app { grid-template-columns: 340px 1fr; }
+  .panel { gap: 16px; --pad-alto: 16px; --pad-s: max(18px, env(safe-area-inset-left, 0px)); --pad-d: 18px; }
+  .polbox { padding: 6px; gap: 6px; }
+  .seg button { padding: 7px 6px; font-size: 12px; }
+  .polbox .leg { display: none; }
+  .nav { gap: 6px; }
+  .nav .btn { font-size: 13px; padding-inline: 9px; gap: 6px; }
+  .piede { min-height: 44px; }
+  .piede button { font-size: 12px; letter-spacing: .04em; gap: 6px; }
+  .piede svg { width: 22px; height: 22px; }
+}
 @media (max-width: 760px) {
   .app { grid-template-columns: 1fr; grid-template-rows: minmax(300px, 54%) 1fr; }
   .mapwrap { order: -1; }
-  .panel { border-right: 0; border-top: 1px solid var(--line); padding-block: 18px 16px; padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-left: max(16px, env(safe-area-inset-left, 0px)); gap: 18px; }
+  .panel { border-right: 0; border-top: 1px solid var(--line); --pad-alto: 18px; --pad-s: max(16px, env(safe-area-inset-left, 0px)); --pad-d: max(16px, env(safe-area-inset-right, 0px)); padding-bottom: 16px; gap: 18px; }
   h1 { font-size: 28px; }
   /* un passo senza occhiello, titolo o luogo mostra solo il testo */
 .card .kicker:empty, .card h2:empty, .card .where:empty { display: none; }
@@ -325,8 +351,10 @@ h1 { font-family: var(--display); font-weight: 700; font-size: 34px; line-height
 .avviso code { background: rgba(0,0,0,.08); padding: 1px 5px; border-radius: 4px; }
 @media (prefers-reduced-motion: reduce) { .pin, .pin .pn, .geo-label { transition: none; } }
 /* ---------- Stile del pannello: blu notte, come il cielo intorno al globo ---------- */
-.panel header { margin: -24px -22px 0; padding: 24px 22px 18px; background: linear-gradient(160deg, #1f4a85, #10213a); }
-.card .kicker { color: #ffd166; }
+.panel header { margin: calc(-1 * var(--pad-alto)) calc(-1 * var(--pad-d)) 0 calc(-1 * var(--pad-s));
+  padding: var(--pad-alto) var(--pad-d) 18px var(--pad-s); background: linear-gradient(160deg, #1f4a85, #10213a); }
+/* «Tappa 1 di 9» su un fondino verde, in bianco (2026-11-23) */
+.card .kicker { align-self: flex-start; padding: 4px 9px; border-radius: 4px; background: #2f8a55; color: #ffffff; line-height: 1.2; }
 .section-title { color: #ffd166; }
 .stops button.current { background: rgba(255, 107, 87, .18); }
 .stops .n { border-color: #6f8fbf; color: #c9d6ea; }
@@ -411,9 +439,22 @@ h1 { font-weight: 700; font-size: 36px; letter-spacing: .01em; }
 /* immagine a tutto schermo: rotella o pizzico per ingrandire, trascinamento per spostarsi, frecce per le altre */
 .lente { width: 100vw; height: 100vh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: rgba(3, 6, 12, .96); color: #ffffff; overflow: hidden; }
 .lente::backdrop { background: rgba(3, 6, 12, .96); }
-.lente .vista { position: absolute; inset: 0; display: grid; place-items: center; touch-action: none; cursor: grab; }
+/* L'immagine adattata sta tutta nello spazio libero tra la riga in alto (crediti e ×) e i comandi in basso, e con più
+   immagini tra le due frecce: niente le sta sopra (2026-11-27; prima i comandi coprivano il fondo dell'immagine).
+   Ingrandendo, l'immagine esce da questo spazio e passa sotto i comandi, come deve. */
+/* flex, non grid: nella griglia max-height: 100% non ha un'altezza a cui riferirsi e non limita l'immagine */
+.lente .vista { position: absolute; inset: 72px 16px 84px; display: flex; align-items: center; justify-content: center; touch-action: none; cursor: grab; }
+.lente:has(#lente-prima:not([hidden])) .vista { inset-inline: 70px; }
+@media (max-width: 600px) { .lente:has(#lente-prima:not([hidden])) .vista { inset-inline: 12px; } }
+/* schermi bassi (telefono in orizzontale): fasce in alto e in basso più strette, l'immagine resta grande */
+@media (max-height: 500px) {
+  .lente .vista { inset-block: 58px 62px; }
+  .lente .comandi { bottom: 8px; }
+  .lente .chiudi { top: 8px; right: 8px; }
+  .lente .crediti { top: 10px; }
+}
 .lente .vista.trascina { cursor: grabbing; }
-.lente img { max-width: 92vw; max-height: 86vh; transform-origin: 0 0; user-select: none; -webkit-user-drag: none; }
+.lente img { max-width: 100%; max-height: 100%; transform-origin: 0 0; user-select: none; -webkit-user-drag: none; }
 .lente .comandi { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; padding: 6px;
   border-radius: 999px; background: rgba(16, 33, 58, .9); }
 .lente .comandi button { min-width: 38px; height: 38px; padding: 0 12px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, .12); color: #ffffff; font: 700 16px/1 var(--body); cursor: pointer; }
@@ -505,7 +546,6 @@ body.leggibile .geo-label, body.leggibile .pin .pl, body.leggibile .pin .pn, bod
 <div class="app">
   <aside class="panel" aria-label="Racconto del percorso">
     <header>
-      <p class="eyebrow"><span class="prototipo">Prototipo</span></p>
       <h1 id="titolo-cammino"></h1>
       <p class="meta" id="sottotitolo-cammino"></p>
     </header>
@@ -518,8 +558,14 @@ body.leggibile .geo-label, body.leggibile .pin .pl, body.leggibile .pin .pn, bod
     </section>
 
     <div class="nav">
-      <button class="btn primary" id="vedi" type="button">Visualizza il cammino</button>
-      <button class="btn" id="globe" type="button">Torna al globo</button>
+      <button class="btn primary" id="vedi" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20.5C5.5 13.5 10.5 9 18.5 7" stroke-dasharray="3.4 3"/><path d="M13.5 4.2L19 6.8l-2.6 5.4"/></svg>
+        Vai al cammino
+      </button>
+      <button class="btn globo" id="globe" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="3.8" ry="9"/><path d="M3 12h18M4.6 7.5h14.8M4.6 16.5h14.8"/></svg>
+        Torna al globo
+      </button>
     </div>
 
     <section class="tappe">
@@ -621,7 +667,7 @@ body.leggibile .geo-label, body.leggibile .pin .pl, body.leggibile .pin .pn, bod
   <h2 id="titolo-aiuto" tabindex="-1" autofocus>Come si segue il cammino</h2>
 
   <h3>Segui il racconto</h3>
-  <p>Dal globo, <strong>Visualizza il cammino</strong> porta sulla regione e mostra l’intero percorso. Con
+  <p>Dal globo, <strong>Vai al cammino</strong> porta sulla regione e mostra l’intero percorso. Con
     <strong>Successiva</strong> e <strong>Precedente</strong>, sotto «Tappe», vai da una tappa all’altra: la carta si
     sposta sul tratto e la linea continua mostra la strada già fatta. Puoi anche scegliere una tappa dall’elenco.
     <strong>Torna al globo</strong> ricomincia da capo.</p>
@@ -707,6 +753,19 @@ try {
 document.title = DATI.epoche.length ? `${DATI.nome}, allora e oggi` : DATI.nome;
 $("titolo-cammino").textContent = DATI.titolo;
 $("sottotitolo-cammino").textContent = DATI.sottotitolo ?? "";
+// Il titolo su una riga sola (2026-11-23): si rimpicciolisce di un pixel alla volta finché ci sta, fino a 24 px;
+// se neanche così ci sta (un titolo lungo, caratteri molto grandi), va a capo nella sua grandezza di sempre.
+// Si rimisura quando cambia la larghezza del pannello, quando arrivano i caratteri e con le preferenze.
+function adattaTitolo() {
+  const titolo = document.getElementById("titolo-cammino");
+  titolo.style.fontSize = "";
+  titolo.classList.add("una-riga");
+  let px = parseFloat(getComputedStyle(titolo).fontSize);
+  while (titolo.scrollWidth > titolo.clientWidth && px > 24) titolo.style.fontSize = `${--px}px`;
+  if (titolo.scrollWidth > titolo.clientWidth) { titolo.style.fontSize = ""; titolo.classList.remove("una-riga"); }
+}
+new ResizeObserver(adattaTitolo).observe(document.querySelector(".panel header"));
+document.fonts.ready.then(adattaTitolo);
 
 // Le tappe, con i nomi che usa il resto della pagina. Il tracciato va dalla tappa precedente a
 // questa; se manca, è una linea dritta.
@@ -726,7 +785,8 @@ const INTRO = [
 
 const TOTAL = INTRO.length + STOPS.length;
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-const isNarrow = () => matchMedia("(max-width: 760px)").matches;
+// schermo piccolo: telefono, anche in orizzontale (poca altezza, dal 2026-11-23)
+const isNarrow = () => matchMedia("(max-width: 760px), (max-height: 500px)").matches;
 
 /* ---------- Geometria del percorso ---------- */
 function partial(path, t) {
@@ -881,10 +941,20 @@ const map = new maplibregl.Map({
   attributionControl: { compact: true, customAttribution: "Natural Earth" },
   renderWorldCopies: false, maxPitch: 0,
   // oltre lo zoom 8 il satellite NASA (500 m per pixel) non aggiunge dettaglio; sotto 0,5 il globo diventa troppo piccolo
-  minZoom: 0.5, maxZoom: 8
+  minZoom: 0.5, maxZoom: 8,
+  // i comandi della carta in italiano, anche per i lettori di schermo
+  locale: { "AttributionControl.ToggleAttribution": "Mostra o nascondi le fonti", "NavigationControl.ZoomIn": "Avvicina", "NavigationControl.ZoomOut": "Allontana" }
 });
 map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "bottom-right");
 const mapEl = document.getElementById("map");
+// Su una carta piccola (telefono, anche in orizzontale) le fonti partono chiuse nel pulsante «i» (2026-11-23): aperte
+// coprivano tutto il fondo della carta, e la legenda, spostata in basso, ci finiva sopra. Si aprono toccando «i».
+map.once("load", () => {
+  if (mapEl.clientWidth > 640 && mapEl.clientHeight > 500) return;
+  const fonti = mapEl.querySelector(".maplibregl-ctrl-attrib");
+  fonti?.classList.remove("maplibregl-compact-show");
+  fonti?.removeAttribute("open");
+});
 
 /* ---------- Epoche: cosa mostra la carta in ciascuna ---------- */
 // Una sola epoca per volta. Questa tabella è la regola per ogni itinerario e ogni scheda:
@@ -1406,7 +1476,7 @@ function disponiMondo() {
   document.querySelectorAll(".panel, #polbox, .maplibregl-ctrl-bottom-right").forEach(el => { const q = rettangolo(el, base, 0); q.interfaccia = true; presi.push(q); });
   // i nomi che possono comparire ora, con la loro posizione sullo schermo
   const candidati = [];
-  for (const e of z < ZOOM_NOMI ? [] : mondo) {
+  for (const e of z < ZOOM_NOMI || voloSenzaNomi ? [] : mondo) {
     if (e.z > z && !e.sempre) continue; // compare più da vicino (un nome «sempre visibile» no)
     // nomi di oggi e nomi antichi solo nella loro epoca (vedi EPOCHE); la geografia fisica sempre
     if (e.gruppo !== "fisici" && !EPOCHE[epoca].nomi.includes(e.gruppo)) continue;
@@ -1431,6 +1501,10 @@ function disponiMondo() {
   for (const [e, p] of candidati) {
     if ((e.tipo !== "capitale" && e.tipo !== "capitale-antica") || !p) continue;
     const q = [p.x - 5, p.y - 5, p.x + 5, p.y + 5];
+    // due capitali quasi sullo stesso punto (Kinshasa e Brazzaville, a 9 km): si fissa solo la prima, la più
+    // importante (mondo.js le mette in ordine); la seconda compare quando, avvicinandosi, i quadratini si separano.
+    // Prima si bloccavano a vicenda e sparivano tutte e due, come Roma con la Città del Vaticano (2026-11-23).
+    if (presi.some(r => r.di && siToccano(r, q))) continue;
     q.di = e;
     presi.push(q);
   }
@@ -1561,6 +1635,17 @@ function disponiFiletti(elenco, presi, ora, W, H) {
 function chiediDisposizione() {
   if (!disposizioneChiesta) { disposizioneChiesta = true; requestAnimationFrame(disponiMondo); }
 }
+// Nel lungo volo tra il globo e la regione del cammino (andata e ritorno) non compare nessun nome (2026-11-23):
+// prima, avvicinandosi, sfilavano i nomi di tantissimi Stati. Tornano quando la carta arriva, o quando chi guarda
+// ferma il volo toccando la carta. I voli brevi, da una tappa all'altra, tengono i nomi.
+let voloSenzaNomi = false;
+function senzaNomiFinoAllArrivo() {
+  voloSenzaNomi = true;
+  chiediDisposizione();
+  const arrivo = () => { voloSenzaNomi = false; chiediDisposizione(); };
+  // senza animazioni (movimento ridotto) la carta è già arrivata
+  if (map.isMoving()) map.once("moveend", arrivo); else arrivo();
+}
 map.on("move", chiediDisposizione);
 map.on("resize", () => rifaiPostiStati());
 map.on("moveend", () => rifaiPostiStati());
@@ -1582,8 +1667,26 @@ const pins = STOPS.map((s, i) => {
 // dispongono in colonna a destra del cammino, nell'ordine da nord a sud, ognuno con una linea di richiamo
 // verso il pallino sul suo luogo, come nella carta; avvicinandosi, appena c'è posto, tornano al loro luogo.
 const PASSO_PIN = 30;
+// Le attribuzioni della carta in basso a destra, come [x0, y0, x1, y1] dentro la carta (null se non ci sono). Sul
+// telefono MapLibre le mostra aperte, larghe quasi quanto la carta, finché chi guarda non la trascina.
+function riquadroAttribuzioni() {
+  const a = mapEl.querySelector(".maplibregl-ctrl-attrib"), r = a?.getBoundingClientRect();
+  if (!r?.width) return null;
+  const m = mapEl.getBoundingClientRect();
+  return [r.left - m.left, r.top - m.top, r.right - m.left, r.bottom - m.top];
+}
+// Il margine in basso delle inquadrature: se le attribuzioni sono larghe (telefono), una tappa in fondo finirebbe sotto
+// di loro; si lascia il loro spazio più il mezzo segnaposto (16 px dal punto al bordo del cerchio) (2026-11-14).
+function margineSotto(minimo) {
+  const a = riquadroAttribuzioni();
+  return a && a[2] - a[0] > mapEl.clientWidth / 2 ? Math.max(minimo, mapEl.clientHeight - a[1] + 20) : minimo;
+}
+const MARGINE_COLONNA = 8;
 function distanziaPin() {
   const pos = STOPS.map(s => map.project(s.at));
+  const W = mapEl.clientWidth, H = mapEl.clientHeight;
+  // prima si legge (larghezze dei segnaposto, attribuzioni), poi si scrive: una sola rilettura della pagina
+  const larghezze = pins.map(p => p.offsetWidth), attribuzioni = riquadroAttribuzioni();
   // si parte da un gruppo per segnaposto e si uniscono i gruppi le cui colonne si toccherebbero, finché
   // non ce ne sono più (allargando un gruppo può toccare il vicino)
   const media = (g, k) => g.reduce((t, i) => t + pos[i][k], 0) / g.length;
@@ -1603,14 +1706,42 @@ function distanziaPin() {
   }
   for (const g of gruppi) {
     // la colonna sta a destra del cammino, come nella carta: sul tracciato resta il pallino del luogo
-    const cx = Math.max(...g.map(i => pos[i].x)) + 34, cy = media(g, "y");
+    let cx = Math.max(...g.map(i => pos[i].x)) + 34, cy = media(g, "y");
+    // Se qualche tappa della colonna si vede, la colonna resta dentro la carta (2026-11-14): non esce dal bordo destro
+    // e non scende sotto il fondo o sotto le attribuzioni. Prima, sul telefono, si centrava anche sulle tappe fuori
+    // dallo schermo e Sichem finiva sotto le attribuzioni, Mamre oltre il bordo. Le colonne tutte fuori restano dove sono.
+    if (g.length > 1 && g.some(i => pos[i].x >= 0 && pos[i].x <= W && pos[i].y >= 0 && pos[i].y <= H)) {
+      const largo = Math.max(...g.map(i => larghezze[i])) - 13; // dal centro del cerchio alla fine del nome più lungo
+      cx = Math.max(13 + MARGINE_COLONNA, Math.min(cx, W - MARGINE_COLONNA - largo));
+      const mezza = (g.length - 1) / 2 * PASSO_PIN + 16; // dal centro della colonna al bordo dell'ultimo cerchio
+      const sottoLeAttribuzioni = attribuzioni && attribuzioni[0] < cx + largo && attribuzioni[2] > cx - 13;
+      const fondo = (sottoLeAttribuzioni ? attribuzioni[1] : H) - MARGINE_COLONNA;
+      cy = Math.max(mezza + MARGINE_COLONNA, Math.min(cy, fondo - mezza));
+    }
     g.forEach((i, k) => {
       const [dx, dy] = g.length > 1 ? [cx - pos[i].x, cy + (k - (g.length - 1) / 2) * PASSO_PIN - pos[i].y] : [0, 0];
-      pins[i].marker.setOffset([-13 + dx, dy]);      const r = pins[i].querySelector(".richiamo"), l = Math.hypot(dx, dy);
+      pins[i].marker.setOffset([-13 + dx, dy]);
+      spostamentoPin[i] = [Math.round(dx), Math.round(dy)];
+      const r = pins[i].querySelector(".richiamo"), l = Math.hypot(dx, dy);
       r.hidden = l < 14;
       if (l >= 14) { r.style.width = `${l}px`; r.style.transform = `rotate(${Math.atan2(-dy, -dx)}rad)`; }
     });
   }
+  spostaFumetto();
+}
+// di quanto ogni segnaposto è spostato dal suo luogo (in colonna), in pixel
+const spostamentoPin = STOPS.map(() => [0, 0]);
+// Il fumetto indica il segnaposto della sua tappa dove è disegnato: se il segnaposto sta in colonna (Canaan), il
+// fumetto si sposta con lui e non lo copre (2026-11-14: prima indicava il luogo vero, e sul telefono copriva Mamre).
+// Le distanze dal segnaposto sono quelle del fumetto di MapLibre con offset 20 (14 in diagonale).
+let fumettoDi = -1, spostamentoFumetto = "";
+function spostaFumetto() {
+  if (fumettoDi < 0 || !popup.isOpen()) return;
+  const [dx, dy] = spostamentoPin[fumettoDi], c = 14;
+  if (`${dx},${dy}` === spostamentoFumetto) return;
+  spostamentoFumetto = `${dx},${dy}`;
+  popup.setOffset({ center: [dx, dy], top: [dx, dy + 20], bottom: [dx, dy - 20], left: [dx + 20, dy], right: [dx - 20, dy],
+    "top-left": [dx + c, dy + c], "top-right": [dx - c, dy + c], "bottom-left": [dx + c, dy - c], "bottom-right": [dx - c, dy - c] });
 }
 // le posizioni sullo schermo (con il globo) si possono chiedere solo a carta caricata
 let cartaPronta = false;
@@ -1622,6 +1753,8 @@ const popup = new maplibregl.Popup({ className: "stop-pop", offset: 20, closeOnC
 // Se la legenda lo coprirebbe, la legenda cambia angolo (sistemaLegenda).
 function apriFumetto(s) {
   popup.setLngLat(s.at).setHTML(`<h3>${esc(s.name)}</h3>${s.where ? `<p>Oggi ${esc(s.where)}</p>` : ""}`).addTo(map);
+  fumettoDi = STOPS.indexOf(s); spostamentoFumetto = "";
+  spostaFumetto();
   sistemaLegenda();
 }
 
@@ -1721,13 +1854,14 @@ function zoomVerso(nuovo, cx, cy) {
   applicaZoom();
 }
 const centroVista = () => { const r = vista.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
-// l'immagine scelta della galleria, adattata allo schermo, con numero, didascalia e crediti in alto
+// l'immagine scelta della galleria, adattata allo schermo, con il numero e i crediti in alto; la didascalia no
+// (tolta il 2026-11-27, richiesta di Tommaso: resta nella scheda, sotto l'immagine)
 function caricaLente() {
   const im = galleria[indiceImmagine];
   immagineGrande.src = im.src; immagineGrande.alt = im.alt;
   $("lente-crediti").innerHTML = [
     galleria.length > 1 ? `<span class="numero">${indiceImmagine + 1} / ${galleria.length}</span>` : "",
-    [im.didascalia && `<strong>${esc(im.didascalia)}</strong>`, esc(im.crediti ?? "")].filter(Boolean).join(" · "),
+    esc(im.crediti ?? ""),
   ].join("");
   livello = 1; sx = 0; sy = 0; applicaZoom();
 }
@@ -1805,6 +1939,7 @@ async function applicaAccessibilita(nomiDaRifare) {
   });
   try { localStorage.setItem(ACCESSIBILITA, JSON.stringify(accessibilita)); } catch {}
   if (nomiDaRifare) rifaiNomiSullaCarta();
+  adattaTitolo(); // caratteri più grandi, maiuscolo o un altro carattere: il titolo si rimisura
   chiediDisposizione(); // una legenda più grande occupa più carta: si rifà lo spazio per i nomi
 }
 // i livelli dei caratteri, ognuno scritto nella sua grandezza (come nell'Atlante)
@@ -1851,7 +1986,7 @@ function inquadraCammino(durata) {
   STORICHE.forEach(e => e.cartina.elementi.features.filter(f => /Polygon$/.test(f.geometry.type))
     .forEach(f => f.geometry.coordinates.flat(f.geometry.type === "MultiPolygon" ? 2 : 1).forEach(p => area.extend(p))));
   const margine = isNarrow() ? 12 : 24;
-  map.flyTo({ ...cameraLiberaDallaLegenda(area, { top: margine, bottom: margine + 16, left: margine, right: margine }), bearing: 0, duration: reduce ? 0 : durata });
+  map.flyTo({ ...cameraLiberaDallaLegenda(area, { top: margine, bottom: margineSotto(margine + 16), left: margine, right: margine }), bearing: 0, duration: reduce ? 0 : durata });
 }
 
 // L'inquadratura più ravvicinata di un'area che lascia libera la legenda: l'area sta sotto, accanto, sopra o
@@ -1870,7 +2005,9 @@ function cameraLiberaDallaLegenda(area, base, zoomMassimo = Infinity) {
 }
 
 function padding() {
-  return isNarrow() ? { top: 40, bottom: 30, left: 30, right: 30 } : { top: 70, bottom: 60, left: 70, right: 90 };
+  const p = isNarrow() ? { top: 40, bottom: 30, left: 30, right: 30 } : { top: 70, bottom: 60, left: 70, right: 90 };
+  p.bottom = margineSotto(p.bottom);
+  return p;
 }
 
 // Se, spostando o ingrandendo la carta, la legenda copre una tappa o il fumetto della tappa, va in un altro
@@ -1881,6 +2018,9 @@ function sistemaLegenda() {
   if (mapEl.classList.contains("hide-pins") || legendaSpostata || trascinamentoLegenda) return;
   const tappe = pins.map(p => p.getBoundingClientRect()).filter(r => r.width);
   if (popup.isOpen()) tappe.push(popup.getElement().getBoundingClientRect());
+  // anche le fonti in basso: la legenda non ci finisce sopra (sul telefono piccolo succedeva, 2026-11-23)
+  const fonti = mapEl.querySelector(".maplibregl-ctrl-attrib")?.getBoundingClientRect();
+  if (fonti?.width) tappe.push(fonti);
   const copre = () => {
     const l = polbox.getBoundingClientRect();
     return tappe.filter(r => r.left < l.right + 6 && r.right > l.left - 6 && r.top < l.bottom + 6 && r.bottom > l.top - 6).length;
@@ -2046,6 +2186,8 @@ function go(n) {
       apriFumetto(s);
     }, reduce ? 0 : 2300);
   }
+  // dal globo alla regione o ritorno: il volo è lungo e si fa senza nomi (vedi senzaNomiFinoAllArrivo)
+  if ((prev === 0) !== (n === 0)) senzaNomiFinoAllArrivo();
 
   if (isNarrow() && prev !== n) { const pnl = document.querySelector(".panel"); pnl.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" }); }
   $("prev").disabled = n === 0;
@@ -2053,7 +2195,7 @@ function go(n) {
   $("count").textContent = si >= 0 ? `${si + 1} / ${STOPS.length}` : "";
 }
 
-// «Visualizza il cammino» è sempre disponibile: torna alla panoramica, con tutto il percorso inquadrato
+// «Vai al cammino» è sempre disponibile: torna alla panoramica, con tutto il percorso inquadrato
 // e tutte le tappe bianche, come se nessuna fosse ancora stata raggiunta
 function vediCammino() {
   spin = false;
@@ -2063,8 +2205,12 @@ $("vedi").addEventListener("click", vediCammino);
 $("prev").addEventListener("click", () => go(step - 1));
 $("next").addEventListener("click", () => go(step + 1));
 $("globe").addEventListener("click", () => go(0));
+// ← → passano da una tappa all'altra, ma non quando le frecce servono ad altro: sulla carta selezionata la spostano,
+// sulla maniglia spostano la legenda (che lo segnala con preventDefault), nei campi e nelle finestre aperte (2026-11-14:
+// prima cambiavano tappa anche lì). Con Alt, Ctrl o Cmd sono comandi del browser (Alt+← torna indietro).
 document.addEventListener("keydown", e => {
-  if (e.target.closest("input") || document.querySelector("dialog[open]")) return;
+  if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+  if (e.target.closest("input, textarea, select, .maplibregl-canvas") || document.querySelector("dialog[open]")) return;
   if (e.key === "ArrowRight") go(step + 1);
   if (e.key === "ArrowLeft") go(step - 1);
 });

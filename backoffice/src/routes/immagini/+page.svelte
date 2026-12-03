@@ -1,7 +1,7 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
   import { goto } from '$app/navigation';
-  import { NOMI_CAMPI, campiMancanti, pesoLeggibile, urlAnteprima } from '#lib/immagini.ts';
+  import { NOMI_CAMPI, PESO_MASSIMO_MB, campiMancanti, pesoLeggibile, urlAnteprima } from '#lib/immagini.ts';
   import type { PageProps } from './$types';
 
   let { data, form }: PageProps = $props();
@@ -72,7 +72,7 @@
       onchange={() => moduloCaricamento?.requestSubmit()}
     />
     <strong>{inCaricamento ? 'Caricamento in corso…' : 'Trascina qui le immagini o clicca per sceglierle'}</strong>
-    <span>JPEG, PNG, WebP, TIFF o AVIF, fino a 40 MB l'una. Meglio caricare l'originale alla massima qualità.</span>
+    <span>JPEG, PNG, WebP, TIFF o AVIF, fino a {PESO_MASSIMO_MB} MB l'una. Meglio caricare l'originale alla massima qualità.</span>
   </label>
 </form>
 

@@ -20,7 +20,7 @@ Belize;Belmopan;Belmopan;17.252;-88.767;ok;
 Benin;Porto-Novo;Porto-Novo;6.483;2.617;scelta tra più capitali;"Capitale ufficiale; il governo ha sede a Cotonou."
 Bhutan;Thimphu;Thimphu;27.473;89.639;ok;
 Bielorussia;Minsk;Minsk;53.902;27.565;ok;
-Birmania;Naypyidaw;Naypyidaw;19.769;96.117;scelta tra più capitali;"Capitale dal 2005; Yangon è la città più grande."
+Birmania;Naypyidaw;Naypyidaw;19.769;96.117;da verificare;"Capitale dal 2005; Yangon è la città più grande. Lo Stato è scritto «Birmania», come in Natural Earth; la Farnesina usa «Myanmar»."
 Bolivia;Sucre;Sucre;-19.041;-65.26;scelta tra più capitali;"Capitale costituzionale; il governo ha sede a La Paz."
 Bosnia ed Erzegovina;Sarajevo;Sarajevo;43.85;18.383;ok;
 Botswana;Gaborone;Gaborone;-24.646;25.912;ok;
@@ -37,7 +37,7 @@ Ciad;N’Djamena;N’Djamena;12.115;15.047;ok;
 Cile;Santiago del Cile;Santiago del Cile;-33.448;-70.669;ok;
 Cina;Pechino;Pechino;39.931;116.386;ok;
 Cipro;Nicosia;Nicosia;35.167;33.367;ok;
-Città del Vaticano;Città del Vaticano;Città del Vaticano;41.903;12.453;ok;
+Città del Vaticano;;Città del Vaticano;;;esclusa;Città-Stato dentro Roma: basta il nome dello Stato. Il simbolo della capitale, a 2,4 km da quello di Roma, toglieva il posto a Roma, che non compariva mai (tolto il 2026-11-23).
 Colombia;Bogotá;Bogotà;4.598;-74.085;nome corretto;Grafia con l'accento acuto, come in spagnolo.
 Comore;Moroni;Moroni;-11.704;43.24;ok;
 Congo;Brazzaville;Brazzaville;-4.257;15.283;ok;
@@ -131,7 +131,7 @@ Nuova Zelanda;Wellington;Wellington;-41.3;174.783;ok;
 Oman;Mascate;Mascate;23.613;58.593;ok;
 Paesi Bassi;Amsterdam;Amsterdam;52.352;4.915;scelta tra più capitali;"Capitale costituzionale; governo e parlamento hanno sede all'Aia."
 Pakistan;Islamabad;Islamabad;33.702;73.165;ok;
-Palau;Melekeok;Melekeok;7.487;134.627;ok;
+Palau;Ngerulmud;Melekeok;7.487;134.627;nome corretto;"Capitale di Palau dal 2006; Melekeok è lo Stato federato in cui si trova."
 Palestina;;;;;esclusa;Natural Earth non indica una capitale (segna Ramallah come sede amministrativa). Da decidere con la redazione.
 Panama;Panama;Panama;8.97;-79.535;ok;
 Papua Nuova Guinea;Port Moresby;Port Moresby;-9.465;147.193;ok;
@@ -164,7 +164,7 @@ Slovacchia;Bratislava;Bratislava;48.15;17.117;ok;
 Slovenia;Lubiana;Lubiana;46.055;14.515;ok;
 Somalia;Mogadiscio;Mogadiscio;2.069;45.365;ok;
 Spagna;Madrid;Madrid;40.402;-3.685;ok;
-Sri Lanka;Colombo;Colombo;6.932;79.858;ok;
+Sri Lanka;Colombo;Colombo;6.932;79.858;da verificare;"Colombo è la capitale commerciale e la sede di quasi tutto il governo; la capitale ufficiale è Sri Jayawardenepura Kotte, a 10 km."
 Stati Uniti;Washington;Washington;38.901;-77.011;ok;
 Sudafrica;Pretoria;Pretoria;-25.705;28.227;scelta tra più capitali;"Capitale amministrativa; Città del Capo (legislativa) e Bloemfontein (giudiziaria) non hanno il simbolo. Natural Earth segna come capitale anche Johannesburg, che non lo è."
 Sudan;Khartum;Khartum;15.59;32.532;ok;

@@ -1,5 +1,8 @@
 // Tipi dell'archivio immagini, usati sia dal server sia dalle pagine.
 
+// Peso massimo di un file caricato nell'archivio, in MB (60 dal 2026-11-27; prima 40).
+export const PESO_MASSIMO_MB = 60;
+
 export interface Immagine {
   id: number;
   file: string;
