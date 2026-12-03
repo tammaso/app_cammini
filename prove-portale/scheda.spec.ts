@@ -1,7 +1,7 @@
 // La scheda della tappa: si apre dal segnaposto, con titolo, luogo, testo e (se ci sono) le immagini; la galleria
 // si sfoglia con frecce, miniature e tasti ← →; il clic sull'immagine la apre a tutto schermo con lo zoom.
 import type { Tappa } from '../condiviso/cammino.ts';
-import { expect, test } from './portale.ts';
+import { expect, siToccano, test } from './portale.ts';
 
 test('dal segnaposto si apre la scheda della tappa; si chiude con la ×, con Esc e con un clic fuori', async ({ portale, page }) => {
   await portale.apri();
@@ -109,6 +109,15 @@ test('la galleria di più immagini: frecce, miniature, tasti ← → e tutto sch
   await expect(livello).not.toHaveText('100%');
   await page.locator('#lente-adatta').click();
   await expect(livello).toHaveText('100%');
+  // adattata, l'immagine sta tutta nello spazio libero: non la coprono i comandi, la riga in alto, la × o le frecce
+  // (prima i comandi coprivano il fondo dell'immagine); in alto il numero e i crediti, non la didascalia (2026-11-27)
+  await page.locator('#lente-img').evaluate((img: HTMLImageElement) => img.decode());
+  const immagine = (await page.locator('#lente-img').boundingBox())!;
+  for (const sopra of ['#lente .comandi', '#lente-crediti', '#lente .chiudi', '#lente-prima', '#lente-dopo']) {
+    expect(siToccano(immagine, (await page.locator(sopra).boundingBox())!), `${sopra} copre l'immagine`).toBe(false);
+  }
+  await expect(page.locator('#lente-crediti')).toContainText('2 / 3');
+  await expect(page.locator('#lente-crediti')).not.toContainText('Immagine di prova');
   await page.locator('#lente-dopo').click();
   await expect(contatore).toHaveText('3 / 3');
   await page.keyboard.press('Escape');

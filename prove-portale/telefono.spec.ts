@@ -12,21 +12,6 @@ test('sul telefono il racconto funziona e la pagina non scorre di lato', async (
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
-test('sul telefono gli strumenti di «Disegna» stanno in una riga sola, dentro lo schermo', async ({ portale, page }) => {
-  await portale.apri();
-  await page.getByRole('button', { name: 'Disegna' }).click();
-  const pulsanti = await page.getByRole('toolbar', { name: 'Strumenti di disegno' }).getByRole('button').all();
-  expect(pulsanti.length).toBe(9); // 3 strumenti, 4 colori, Annulla, Cancella tutto
-  const riquadri = await Promise.all(pulsanti.map((b) => b.boundingBox()));
-  const larghezza = page.viewportSize()!.width;
-  for (const r of riquadri) {
-    expect(r!.x).toBeGreaterThanOrEqual(0);
-    expect(r!.x + r!.width).toBeLessThanOrEqual(larghezza);
-    expect(Math.abs(r!.y - riquadri[0]!.y)).toBeLessThan(4);
-  }
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-});
-
 test('sul telefono la scheda va a tutto schermo, con le immagini sopra il testo', async ({ portale, page }) => {
   await portale.apri();
   const { tappe } = portale.dati.cammino;

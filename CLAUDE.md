@@ -9,11 +9,15 @@ Lingua di lavoro: italiano, anche per testi dell'interfaccia, commenti nel codic
 - Un portale con più itinerari. Ogni itinerario ha tappe (pin) con schede di approfondimento,
   tracciati tra le tappe, aree evidenziate e, quando serve, il confronto tra assetti politici.
 - Esperienza: si parte dal globo, si vola sulla regione, si segue il percorso tappa per tappa.
-- Navigazione: «Visualizza il cammino» e «Torna al globo» sotto la scheda («Visualizza» sempre attivo: dal globo porta alla
+- Navigazione: «Vai al cammino» e «Torna al globo» sotto la scheda («Vai al cammino» sempre attivo, fino al 2026-11-23 «Visualizza il cammino»: dal globo porta alla
   regione, altrove riporta la carta sull'intero percorso senza cambiare tappa); sotto il titoletto
   «Tappe» le frecce «Precedente» (a sinistra) e «Successiva» (a destra), con il contatore in mezzo.
+  Dal 2026-11-23: niente bollino «Prototipo»; titolo del cammino su una riga (si rimpicciolisce fino a 24 px,
+  altrimenti va a capo: `adattaTitolo`); «Tappa N di M» bianco su fondino verde (#2f8a55); «Vai al cammino»
+  con la freccia tratteggiata a sinistra, «Torna al globo» blu (#1f5fbf) con il globo a sinistra; i due pulsanti
+  sulla stessa riga, uno sotto l'altro solo se non ci stanno (caratteri ingranditi).
   Le tappe sono separate dalla scheda da una linea. Passi: globo, panoramica (breve descrizione del
-  cammino, solo testo, tutte le tappe bianche), poi le tappe. «Visualizza il cammino» porta sempre
+  cammino, solo testo, tutte le tappe bianche), poi le tappe. «Vai al cammino» porta sempre
   alla panoramica; da lì «Successiva» va alla prima tappa (rossa, con il fumetto). L'epoca non cambia
   mai da sola passando da un passo all'altro (solo il globo torna su "Oggi"): la sceglie chi guarda.
 - Accessibilità **come nell'Atlante d'arte** (dal 2026-11-13): fascia in fondo al sito, sotto pannello e mappa,
@@ -28,15 +32,17 @@ Lingua di lavoro: italiano, anche per testi dell'interfaccia, commenti nel codic
   nomi sulla carta, pin e fumetto della tappa (dal 2026-11-08 anche la dimensione: i caratteri della
   carta moltiplicano le misure per `--scala`, e a caratteri grandi compaiono meno nomi insieme finché
   non ci si avvicina). Le scelte restano nel browser di chi guarda.
-- **Disegna sulla carta** (2026-11-14, per la lezione alla LIM): nella fascia in fondo, dopo «Aiuto», il pulsante
-  «Disegna» (giallo quando è acceso) fa della carta una lavagna; nella stessa fascia, a destra, penna, evidenziatore,
-  freccia (tratto dritto con la punta), quattro colori (magenta, giallo, azzurro, bianco), «Annulla» (anche Ctrl+Z) e
-  «Cancella tutto» (che si può annullare). I nomi degli strumenti si leggono da 1560 px di larghezza (le LIM sono di
-  solito 1920), sotto solo le icone; sul telefono gli strumenti stanno in una riga sotto i comandi. I segni stanno sui
-  luoghi (sorgente `disegni`, livelli `disegni-*` sopra tutta la carta, sotto nomi e segnaposto): restano spostando la
-  carta, cambiando tappa o epoca. Mentre si disegna la carta non si trascina (rotellina e due dita la ingrandiscono
-  ancora; un secondo dito lascia il segno a metà) e segnaposto, nomi e fumetto non prendono il tocco; Esc o di nuovo
-  «Disegna» tornano alla carta di sempre. I segni non si salvano. Spiegato nella guida «Aiuto» («Disegna sulla carta»).
+- **«Disegna» tolto** (2026-11-23, richiesta di Tommaso): la lavagna sulla carta per la LIM (penna, evidenziatore,
+  freccia, aggiunta il 2026-11-14) non c'è più, né nella fascia in fondo né nella guida «Aiuto».
+- **Responsività** (verificata il 2026-11-23 su 360 × 640, 390 × 844, 412 × 915, 844 × 390, 768 × 1024, 1024 × 768,
+  1366 × 768, 1920 × 1080, anche con i caratteri «Molto grande»: niente scorrimento di lato, scheda sempre dentro lo
+  schermo). Corretti quel giorno: l'intestazione del pannello usciva di 6 px sul telefono (ora i margini del pannello
+  sono variabili, `--pad-alto`, `--pad-s`, `--pad-d`); sulle carte piccole (fino a 640 px di larghezza o 500 di altezza)
+  le fonti partono chiuse nel pulsante «i» e la legenda non va mai sopra di loro; il telefono in orizzontale (altezza
+  fino a 500 px) ha il pannello di 340 px, la legenda ridotta ai pulsanti delle epoche e `isNarrow` vero. Comandi della
+  carta in italiano («Avvicina», «Allontana», «Mostra o nascondi le fonti»).
+  **Da studiare (chiesto da Tommaso il 2026-11-23)**: sul telefono in verticale per cambiare tappa bisogna scorrere il
+  pannello fino in fondo, dove stanno le frecce «Precedente» e «Successiva».
 - Niente «Stai guardando: …» sulla legenda e niente note in fondo al pannello (tolte il 2026-11-06):
   le fonti restano nel riquadro delle attribuzioni in basso a destra della mappa. La nota «tracciato
   indicativo» e quella sul satellite di oggi andranno ripensate (per esempio in una pagina «Fonti»).
@@ -52,7 +58,8 @@ Lingua di lavoro: italiano, anche per testi dell'interfaccia, commenti nel codic
   (niente `zoom`: la finestra uscirebbe dallo schermo); la colonna del testo non supera il 48%.
   Dati: `immagini: [{ src, miniatura, alt, didascalia, crediti }]` nella tappa (vuoto: solo testo).
   Il clic sull'immagine la apre a tutto schermo con lo zoom (rotella, pizzico, doppio clic, pulsanti
-  −/+/Adatta, trascinamento) e le frecce per le altre immagini; in alto numero, didascalia e crediti.
+  −/+/Adatta, trascinamento) e le frecce per le altre immagini; in alto numero e crediti (dal 2026-11-27 senza didascalia, che resta nella
+  scheda). Adattata, l'immagine sta tutta tra la riga in alto e i comandi in basso (e tra le frecce): niente la copre.
   Per ora solo Ur ha un'immagine, di prova: ritaglio del satellite NASA (pubblico dominio), da
   sostituire con le immagini della redazione. Sta nell'archivio immagini del backoffice (didascalia «La
   bassa Mesopotamia intorno a Ur vista dal satellite», crediti NASA) e si pubblica in WebP in
@@ -131,7 +138,10 @@ Lingua di lavoro: italiano, anche per testi dell'interfaccia, commenti nel codic
   «Ritocca» ora prepara l'anteprima invece di aggiornare il portale. Ci vanno anche i cammini in bozza, segnati
   nell'indice; un tracciato che non parte dalla tappa precedente, per esempio dopo aver spostato le tappe, diventa
   una linea dritta e la pagina lo segnala; la cartella di un cammino eliminato se ne va. «Prepara la demo» copia in
-  `pubblicazione/` il portale com'è pubblicato (non ripubblica più), pronto da caricare con FileZilla su
+  `pubblicazione/` il portale com'è pubblicato (non ripubblica più; dal 2026-11-27 la pagina dice di che giorno è quel
+  portale e, se dopo ci sono modifiche non pubblicate, avvisa e chiede conferma: quel giorno una demo era uscita con il
+  portale del 13 novembre, senza le immagini nuove; anche didascalia, crediti e testo alternativo cambiati nell'archivio
+  ora contano come modifica dei cammini che usano l'immagine, `aggiornaMetadati`), pronto da caricare con FileZilla su
   qualunque server web: `index.html` (la pagina, con il satellite accanto in `bmng/` e `noindex`),
   `dati/` con i soli file comuni usati, `cammini/`, `robots.txt`, `LEGGIMI.txt`; «Apri la cartella»), **Cronologia**
   (2026-11-15: le pagine Backup e Registro unite in `/cronologia`; `/backup` e `/registro` portano lì; le vecchie pagine
@@ -437,7 +447,7 @@ app_cammini/
 ├── condiviso/cammino.ts      contratto dei file pubblicati: Indice, Cammino, Cartina (backoffice → portale)
 ├── playwright.config.ts      configurazione delle prove del portale
 ├── prove-portale/            prove del portale in Chrome (npm run prova-portale): portale.ts (strumenti comuni) e
-│                             apertura, racconto, epoche, scheda, legenda, accessibilita, disegno, animazioni,
+│                             apertura, racconto, epoche, scheda, legenda, accessibilita, animazioni,
 │                             telefono, dati
 ├── backoffice/               SvelteKit 3 + Svelte 5 + node:sqlite (vedi «Backoffice» sopra)
 │   ├── db/                   connessione, migrazioni (migrazioni/001_schema_iniziale.sql), comandi
@@ -515,7 +525,7 @@ file pubblicati, quindi valgono per ogni cammino (poche prove sono scritte su Ab
 satellite, racconto (panoramica, tappe, frecce, tastiera, epoca che non cambia da sola), epoche (livelli, legenda, nomi
 moderni o antichi, Stati gialli, «Cartina muta», mari con il nome antico), scheda e galleria (anche di più immagini,
 dando a una tappa tre immagini nei dati che arrivano alla pagina), legenda (non copre le tappe, si trascina),
-accessibilità e aiuto, disegno sulla carta, telefono (390 × 844) e i file pubblicati (`dati.spec.ts`: contratto, tracciati, immagini; testi
+accessibilità e aiuto, telefono (390 × 844) e i file pubblicati (`dati.spec.ts`: contratto, tracciati, immagini; testi
 alternativi e crediti mancanti sono avvisi nel rapporto, non errori). Ogni prova fallisce anche per errori nella pagina
 o file del progetto mancanti. Un difetto trovato e non ancora corretto si segna con `test.fail` (la prova avvisa quando
 sparisce). Corretti il 2026-11-14, dopo averli trovati con le prove: (1) le frecce ← → cambiavano tappa anche spostando
@@ -600,6 +610,17 @@ da file://): usare sempre il server.
   zoom 2,6 (`ZOOM_CAPITALI`) e il loro quadratino si fissa per primo. Pannello, legenda e
   pulsanti contano come spazio occupato. Restano fuori da questo sistema le etichette scritte a
   mano nella pagina (`LABELS`: Deserto siriano, Mesopotamia, Eufrate…), che possono coprire i pin.
+  **Correzioni del 2026-11-23**: sopra l'Italia Roma non compariva mai: il quadratino della Città del Vaticano, a
+  2,4 km, le toglieva il posto (i quadratini delle capitali si fissano per primi e ognuno blocca gli altri nomi), e
+  lei faceva lo stesso con il Vaticano. Ora la Città del Vaticano ha solo il nome dello Stato (`SENZA_CAPITALE`), e
+  quando due quadratini si sovrappongono la pagina fissa solo il primo: le capitali sono in ordine di importanza in
+  `mondo.js` (Kinshasa compare da lontano, Brazzaville a 9 km solo da vicino). Corretti anche i nomi sbagliati di
+  Natural Earth: Appennini (era «Appennino ligure», scritto in Abruzzo), Altopiano della Mongolia, Cordigliera
+  Centrale e Orientale, Altopiano brasiliano, Altopiano centrale brasiliano, Altopiano del Mato Grosso, Monti di
+  Cristallo, Monti Selwyn, Puebla, Tianjin, Ngerulmud (capitale di Palau); tolta la città di Delhi (a 8 km da Nuova
+  Delhi). Da far decidere alla redazione (nel CSV): Birmania o Myanmar, Colombo o Sri Jayawardenepura Kotte.
+  **Volo senza nomi** (2026-11-23): nel volo tra il globo e la regione del cammino, in un senso e nell'altro, non
+  compare nessun nome (`senzaNomiFinoAllArrivo`); tornano all'arrivo o se chi guarda ferma il volo.
   Per il portale passare ai livelli "symbol" di
   MapLibre con glifi dei font ospitati in proprio. Gerusalemme non ha il simbolo di capitale
   (vedi `capitali_da_validare.csv`, 21 casi con una scelta o una nota).

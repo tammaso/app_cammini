@@ -52,7 +52,7 @@ test('«Aiuto» apre la guida «Come si segue il cammino» e «Ho capito» la ch
   const guida = page.locator('#aiuto');
   await expect(guida).toBeVisible();
   await expect(guida.getByRole('heading', { level: 2 })).toHaveText('Come si segue il cammino');
-  await expect(guida.getByRole('heading', { level: 3 })).toHaveText(['Segui il racconto', 'Apri la scheda di una tappa', 'Allora e oggi', 'Muoviti sulla carta', 'Disegna sulla carta', 'Leggi meglio']);
+  await expect(guida.getByRole('heading', { level: 3 })).toHaveText(['Segui il racconto', 'Apri la scheda di una tappa', 'Allora e oggi', 'Muoviti sulla carta', 'Leggi meglio']);
   await guida.getByRole('button', { name: 'Ho capito' }).click();
   await expect(guida).toBeHidden();
 });

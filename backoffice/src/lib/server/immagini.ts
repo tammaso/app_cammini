@@ -7,8 +7,9 @@ import { fileURLToPath } from 'node:url';
 import type { DatabaseSync } from 'node:sqlite';
 import sharp, { type Metadata } from 'sharp';
 import {
-  campiMancanti, LARGHEZZE_ANTEPRIMA, type Immagine, type ImmagineScelta, type LarghezzaAnteprima, type MetadatiImmagine, type UsoImmagine,
+  campiMancanti, LARGHEZZE_ANTEPRIMA, PESO_MASSIMO_MB, type Immagine, type ImmagineScelta, type LarghezzaAnteprima, type MetadatiImmagine, type UsoImmagine,
 } from '../immagini.ts';
+import { adesso } from './moduli.ts';
 import { registraModifica } from './registro.ts';
 
 // Nel registro l'immagine si riconosce dal testo alternativo o, finché manca, dal nome del file.
@@ -21,7 +22,7 @@ sharp.cache({ files: 0 });
 export const CARTELLA_IMMAGINI = process.env.CAMMINI_IMMAGINI
   ?? fileURLToPath(new URL('../../../dati/immagini/', import.meta.url));
 
-const PESO_MASSIMO = 40 * 1024 * 1024;
+const PESO_MASSIMO = PESO_MASSIMO_MB * 1024 * 1024;
 
 // Formati accettati e relativa estensione dell'originale salvato.
 function estensione(metadati: Metadata): string | null {
@@ -46,7 +47,7 @@ export async function caricaImmagine(
   nomeOriginale: string,
 ): Promise<EsitoCaricamento> {
   if (contenuto.byteLength === 0) return { ok: false, messaggio: 'Il file è vuoto.' };
-  if (contenuto.byteLength > PESO_MASSIMO) return { ok: false, messaggio: 'Il file supera i 40 MB.' };
+  if (contenuto.byteLength > PESO_MASSIMO) return { ok: false, messaggio: `Il file supera i ${PESO_MASSIMO_MB} MB.` };
 
   const sha256 = createHash('sha256').update(contenuto).digest('hex');
   const esistente = db.prepare('SELECT id FROM immagini WHERE sha256 = ?').get(sha256);
@@ -202,9 +203,17 @@ export function validaMetadati(modulo: FormData): EsitoMetadati {
 }
 
 export function aggiornaMetadati(db: DatabaseSync, id: number, dati: MetadatiImmagine): void {
-  const nomeOriginale = db.prepare('SELECT nome_originale FROM immagini WHERE id = ?').get(id)?.nome_originale;
+  const prima = db.prepare('SELECT nome_originale, alt, didascalia, crediti, licenza FROM immagini WHERE id = ?').get(id);
+  const nomeOriginale = prima?.nome_originale;
   db.prepare('UPDATE immagini SET alt = ?, didascalia = ?, crediti = ?, licenza = ? WHERE id = ?')
     .run(dati.alt, dati.didascalia, dati.crediti, dati.licenza, id);
+  // Testo alternativo, didascalia e crediti finiscono nel portale: se cambiano, i cammini che usano l'immagine risultano
+  // modificati, e la pagina Pubblicazione dice che vanno ripubblicati (prima no: 2026-11-27)
+  const cambiate = !prima || prima.alt !== dati.alt || prima.didascalia !== dati.didascalia || prima.crediti !== dati.crediti || prima.licenza !== dati.licenza;
+  if (cambiate) {
+    db.prepare(`UPDATE cammini SET modificato_il = ? WHERE id IN (
+      SELECT t.cammino_id FROM tappe_immagini ti JOIN tappe t ON t.id = ti.tappa_id WHERE ti.immagine_id = ?)`).run(adesso(), id);
+  }
   registraModifica(db, {
     azione: 'modifica', oggetto: 'immagine', oggettoId: id,
     titolo: nomeImmagine({ alt: dati.alt, nomeOriginale: nomeOriginale == null ? null : String(nomeOriginale), id }),

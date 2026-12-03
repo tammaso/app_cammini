@@ -78,6 +78,10 @@
   <h2 id="titolo-pubblica">2. Pubblica</h2>
   {#if data.stato.generatoIl}
     <p>Il portale è quello del <strong>{quando(data.stato.generatoIl)}</strong>.</p>
+    {#if data.stato.modificatiDopo.length}
+      <p class="attenzione">Modificati dopo questa pubblicazione: {data.stato.modificatiDopo.join(', ')}. Nel portale non ci sono
+        ancora: prepara l'anteprima e pubblicala.</p>
+    {/if}
   {:else}
     <p>Il portale non è ancora stato pubblicato dal backoffice.</p>
   {/if}
@@ -105,7 +109,23 @@
   <p>Prepara in <code>{data.cartellaDemo}</code> il portale com'è pubblicato, pronto da caricare così com'è, per esempio con
     FileZilla, su qualunque server web: la pagina (<code>index.html</code>), i dati, i cammini e il satellite. La demo è esclusa
     dai motori di ricerca ma è aperta a chi conosce l'indirizzo; contiene anche i cammini in bozza.</p>
-  <form method="POST" action="?/demo" use:enhance={avvia('demo')}>
+  <!-- la demo copia il portale pubblicato, non il database: se nel frattempo qualcosa è cambiato, va detto prima
+       (il 2026-11-27 una demo è stata preparata con il portale del 13 novembre, senza le immagini nuove) -->
+  {#if data.stato.generatoIl}
+    <p>La demo conterrà il portale pubblicato il <strong>{quando(data.stato.generatoIl)}</strong>.</p>
+    {#if data.stato.modificatiDopo.length}
+      <p class="attenzione">Le modifiche fatte dopo a {data.stato.modificatiDopo.join(', ')} non saranno nella demo. Per
+        portarcele: 1. prepara l'anteprima, 2. pubblicala, poi prepara la demo.</p>
+    {/if}
+  {/if}
+  <form method="POST" action="?/demo" use:enhance={({ submitter, cancel }) => {
+    // «Apri la cartella» non prepara niente: nessuna domanda
+    const preparando = !(submitter instanceof HTMLButtonElement) || !submitter.formAction.endsWith('?/apri');
+    if (preparando && data.stato.modificatiDopo.length && !confirm(
+      `Nella demo andrà il portale del ${quando(data.stato.generatoIl!)}, senza le modifiche successive a ${data.stato.modificatiDopo.join(', ')}.\n\nPreparare comunque la demo?`
+    )) return cancel();
+    return avvia(preparando ? 'demo' : 'apri')();
+  }}>
     <button class="pulsante" type="submit" disabled={inCorso !== null || !data.stato.generatoIl}>{inCorso === 'demo' ? 'Preparazione…' : 'Prepara la demo'}</button>
     <button class="pulsante secondario" type="submit" formaction="?/apri">Apri la cartella</button>
   </form>

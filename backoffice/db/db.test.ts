@@ -1,7 +1,7 @@
 // Prove del database e della pubblicazione, su un database in memoria.
 // Uso: npm test
 import assert from 'node:assert/strict';
-import { copyFileSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -16,9 +16,12 @@ import {
 const CARTELLA_MIGRAZIONI = fileURLToPath(new URL('migrazioni', import.meta.url));
 import { importaCartina, proponiSpilliDellaCartina, salvaPunti } from '../src/lib/server/cartine.ts';
 import { creaLuogo, eliminaLuogo } from '../src/lib/server/luoghi.ts';
-import { componiCammino, preparaAnteprima, pubblicaAnteprima, statoAnteprima } from '../src/lib/server/pubblicazione.ts';
+import { componiCammino, preparaAnteprima, pubblicaAnteprima, statoAnteprima, statoPubblicazione } from '../src/lib/server/pubblicazione.ts';
 import { creaCartina, generaCartina } from '../src/lib/server/importazione-svg.ts';
 import { passiDelCammino } from '../src/lib/server/passi.ts';
+import { aggiornaMetadati, caricaImmagine } from '../src/lib/server/immagini.ts';
+import { PESO_MASSIMO_MB } from '../src/lib/immagini.ts';
+import sharp from 'sharp';
 import { eliminaNome, leggiNomi, modificaNome, ripristinaNome, spostaNome } from '../src/lib/server/ritocchi.ts';
 import { gruppiDiTesto, type Disegno, type Testo } from '../src/lib/disegno.ts';
 import type { Cartina } from '../../condiviso/cammino.ts';
@@ -340,4 +343,42 @@ test('i nomi ritoccati a mano restano come li ha lasciati il redattore anche rig
   assert.deepEqual(nomi().map((n) => [n.testo, n.lng, n.lat, n.origine]), [['Prova', prima.lng, prima.lat, 'importato']]);
   assert.deepEqual(tutti().map((n) => n.testo), ['Prova', 'Altra']);
   assert.throws(() => eliminaNome(db, id, nomi()[0].id), /solo i nomi aggiunti/);
+});
+
+test('l\'archivio accetta immagini fino a 60 MB e rifiuta quelle più pesanti', async () => {
+  const db = apriDatabase(':memory:');
+  applicaMigrazioni(db);
+  const cartella = mkdtempSync(join(tmpdir(), 'cammini-immagini-'));
+  try {
+    // un TIFF non compresso di circa 53 MB: con il limite di prima (40 MB) era rifiutato
+    const grande = new Uint8Array(await sharp({ create: { width: 4000, height: 4400, channels: 3, background: '#c8a060' } })
+      .tiff({ compression: 'none' }).toBuffer());
+    assert.ok(grande.byteLength > 50 * 1024 * 1024 && grande.byteLength < PESO_MASSIMO_MB * 1024 * 1024);
+    const accettata = await caricaImmagine(db, cartella, grande, 'grande.tif');
+    assert.ok(accettata.ok, accettata.ok ? '' : accettata.messaggio);
+    const troppo = await caricaImmagine(db, cartella, new Uint8Array(61 * 1024 * 1024), 'troppo.tif');
+    assert.deepEqual(troppo, { ok: false, messaggio: 'Il file supera i 60 MB.' });
+  } finally {
+    rmSync(cartella, { recursive: true, force: true });
+  }
+});
+
+test('cambiare la didascalia di un\'immagine usata fa risultare il suo cammino da ripubblicare', async () => {
+  const { db, camminoId, tappe } = databaseDiProva();
+  const immagine = Number(db.prepare(`INSERT INTO immagini (file, sha256, larghezza, altezza, alt, didascalia) VALUES ('originali/x.jpg', 'x', 800, 600, 'Scavi', 'Prima')`)
+    .run().lastInsertRowid);
+  db.prepare('INSERT INTO tappe_immagini (tappa_id, posizione, immagine_id) VALUES (?, 0, ?)').run(tappe[1], immagine);
+  // un portale pubblicato dopo l'ultima modifica del cammino
+  const portale = mkdtempSync(join(tmpdir(), 'cammini-portale-'));
+  try {
+    db.prepare("UPDATE cammini SET modificato_il = '2026-01-01T00:00:00Z' WHERE id = ?").run(camminoId);
+    writeFileSync(join(portale, 'indice.json'), JSON.stringify({ generatoIl: '2026-01-02T00:00:00Z', cammini: [] }));
+    const dati = { alt: 'Scavi', didascalia: 'Prima', crediti: null, licenza: null };
+    aggiornaMetadati(db, immagine, dati); // salvata senza cambiare niente: il cammino resta pubblicato
+    assert.deepEqual((await statoPubblicazione(db, portale)).modificatiDopo, []);
+    aggiornaMetadati(db, immagine, { ...dati, didascalia: 'Dopo' });
+    assert.deepEqual((await statoPubblicazione(db, portale)).modificatiDopo, ['Il cammino di prova']);
+  } finally {
+    rmSync(portale, { recursive: true, force: true });
+  }
 });

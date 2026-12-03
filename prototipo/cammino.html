@@ -36,17 +36,19 @@ body { background: var(--bg); color: var(--ink); font-family: var(--body); font-
   background: var(--panel); border-right: 1px solid var(--line);
   overflow-y: auto; min-width: 0;
   display: flex; flex-direction: column; gap: 22px;
-  padding-block: 24px 20px;
-  padding-left: max(22px, env(safe-area-inset-left, 0px));
-  padding-right: 22px;
+  /* i margini in variabili: l'intestazione li annulla per arrivare ai bordi (prima sul telefono usciva di 6 px) */
+  --pad-alto: 24px; --pad-s: max(22px, env(safe-area-inset-left, 0px)); --pad-d: 22px;
+  padding-block: var(--pad-alto) 20px;
+  padding-left: var(--pad-s);
+  padding-right: var(--pad-d);
 }
 .mapwrap { position: relative; min-width: 0; background: radial-gradient(ellipse at 50% 45%, #1b2a3d 0%, var(--space) 70%); }
 #map { position: absolute; inset: 0; }
 
-.eyebrow { font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin: 0 0 6px; }
-/* etichetta "Prototipo" su fondo verde */
-.eyebrow .prototipo { display: inline-block; padding: 3px 8px; border-radius: 4px; background: #4f9a6e; color: #ffffff; font-weight: 700; }
 h1 { font-family: var(--display); font-weight: 700; font-size: 34px; line-height: 1.05; margin: 0; text-wrap: balance; }
+/* il titolo su una riga sola (2026-11-23): la pagina lo rimpicciolisce finché ci sta (adattaTitolo); se neanche a
+   24 px ci sta, va a capo come prima */
+h1.una-riga { white-space: nowrap; }
 .meta { margin: 6px 0 0; color: var(--muted); font-size: 15px; }
 
 .card { display: flex; flex-direction: column; gap: 10px; }
@@ -68,6 +70,15 @@ h1 { font-family: var(--display); font-weight: 700; font-size: 34px; line-height
 .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .btn.primary:hover { filter: brightness(1.08); }
 .btn:disabled { opacity: .4; cursor: default; filter: none; }
+/* i pulsanti sotto la scheda con la loro icona (2026-11-23): «Vai al cammino» con la freccia tratteggiata,
+   «Torna al globo» blu con il globo */
+.btn { display: inline-flex; align-items: center; gap: 8px; }
+.btn svg { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.btn.globo { background: #1f5fbf; border-color: #1f5fbf; color: #ffffff; }
+.btn.globo:hover { background: #2a6fd6; border-color: #2a6fd6; }
+/* i due pulsanti sulla stessa riga, che si dividono (2026-11-23); vanno uno sotto l'altro, a tutta larghezza, solo
+   se non ci stanno (caratteri molto grandi) */
+.nav .btn { flex: 1 1 auto; justify-content: center; white-space: nowrap; padding-inline: 12px; }
 .btn:focus-visible, .stops button:focus-visible, .pin:focus-visible, .layers input:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .nav .count { margin-left: auto; color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
 
@@ -310,10 +321,25 @@ h1 { font-family: var(--display); font-weight: 700; font-size: 34px; line-height
   .seg button { padding: 7px 6px; font-size: 12px; }
   .polbox .leg { display: none; }
 }
+/* Telefono in orizzontale (poca altezza, 2026-11-23): prima pannello e legenda intera lasciavano alla carta metà dello
+   schermo, la legenda ne copriva metà e la panoramica non entrava. Pannello più stretto, pulsanti più piccoli per
+   restare affiancati, legenda ridotta ai pulsanti delle epoche come sul telefono, fascia in fondo più bassa. */
+@media (max-height: 500px) and (min-width: 761px) {
+  .app { grid-template-columns: 340px 1fr; }
+  .panel { gap: 16px; --pad-alto: 16px; --pad-s: max(18px, env(safe-area-inset-left, 0px)); --pad-d: 18px; }
+  .polbox { padding: 6px; gap: 6px; }
+  .seg button { padding: 7px 6px; font-size: 12px; }
+  .polbox .leg { display: none; }
+  .nav { gap: 6px; }
+  .nav .btn { font-size: 13px; padding-inline: 9px; gap: 6px; }
+  .piede { min-height: 44px; }
+  .piede button { font-size: 12px; letter-spacing: .04em; gap: 6px; }
+  .piede svg { width: 22px; height: 22px; }
+}
 @media (max-width: 760px) {
   .app { grid-template-columns: 1fr; grid-template-rows: minmax(300px, 54%) 1fr; }
   .mapwrap { order: -1; }
-  .panel { border-right: 0; border-top: 1px solid var(--line); padding-block: 18px 16px; padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-left: max(16px, env(safe-area-inset-left, 0px)); gap: 18px; }
+  .panel { border-right: 0; border-top: 1px solid var(--line); --pad-alto: 18px; --pad-s: max(16px, env(safe-area-inset-left, 0px)); --pad-d: max(16px, env(safe-area-inset-right, 0px)); padding-bottom: 16px; gap: 18px; }
   h1 { font-size: 28px; }
   /* un passo senza occhiello, titolo o luogo mostra solo il testo */
 .card .kicker:empty, .card h2:empty, .card .where:empty { display: none; }
@@ -325,8 +351,10 @@ h1 { font-family: var(--display); font-weight: 700; font-size: 34px; line-height
 .avviso code { background: rgba(0,0,0,.08); padding: 1px 5px; border-radius: 4px; }
 @media (prefers-reduced-motion: reduce) { .pin, .pin .pn, .geo-label { transition: none; } }
 /* ---------- Stile del pannello: blu notte, come il cielo intorno al globo ---------- */
-.panel header { margin: -24px -22px 0; padding: 24px 22px 18px; background: linear-gradient(160deg, #1f4a85, #10213a); }
-.card .kicker { color: #ffd166; }
+.panel header { margin: calc(-1 * var(--pad-alto)) calc(-1 * var(--pad-d)) 0 calc(-1 * var(--pad-s));
+  padding: var(--pad-alto) var(--pad-d) 18px var(--pad-s); background: linear-gradient(160deg, #1f4a85, #10213a); }
+/* «Tappa 1 di 9» su un fondino verde, in bianco (2026-11-23) */
+.card .kicker { align-self: flex-start; padding: 4px 9px; border-radius: 4px; background: #2f8a55; color: #ffffff; line-height: 1.2; }
 .section-title { color: #ffd166; }
 .stops button.current { background: rgba(255, 107, 87, .18); }
 .stops .n { border-color: #6f8fbf; color: #c9d6ea; }
@@ -411,9 +439,22 @@ h1 { font-weight: 700; font-size: 36px; letter-spacing: .01em; }
 /* immagine a tutto schermo: rotella o pizzico per ingrandire, trascinamento per spostarsi, frecce per le altre */
 .lente { width: 100vw; height: 100vh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: rgba(3, 6, 12, .96); color: #ffffff; overflow: hidden; }
 .lente::backdrop { background: rgba(3, 6, 12, .96); }
-.lente .vista { position: absolute; inset: 0; display: grid; place-items: center; touch-action: none; cursor: grab; }
+/* L'immagine adattata sta tutta nello spazio libero tra la riga in alto (crediti e ×) e i comandi in basso, e con più
+   immagini tra le due frecce: niente le sta sopra (2026-11-27; prima i comandi coprivano il fondo dell'immagine).
+   Ingrandendo, l'immagine esce da questo spazio e passa sotto i comandi, come deve. */
+/* flex, non grid: nella griglia max-height: 100% non ha un'altezza a cui riferirsi e non limita l'immagine */
+.lente .vista { position: absolute; inset: 72px 16px 84px; display: flex; align-items: center; justify-content: center; touch-action: none; cursor: grab; }
+.lente:has(#lente-prima:not([hidden])) .vista { inset-inline: 70px; }
+@media (max-width: 600px) { .lente:has(#lente-prima:not([hidden])) .vista { inset-inline: 12px; } }
+/* schermi bassi (telefono in orizzontale): fasce in alto e in basso più strette, l'immagine resta grande */
+@media (max-height: 500px) {
+  .lente .vista { inset-block: 58px 62px; }
+  .lente .comandi { bottom: 8px; }
+  .lente .chiudi { top: 8px; right: 8px; }
+  .lente .crediti { top: 10px; }
+}
 .lente .vista.trascina { cursor: grabbing; }
-.lente img { max-width: 92vw; max-height: 86vh; transform-origin: 0 0; user-select: none; -webkit-user-drag: none; }
+.lente img { max-width: 100%; max-height: 100%; transform-origin: 0 0; user-select: none; -webkit-user-drag: none; }
 .lente .comandi { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; padding: 6px;
   border-radius: 999px; background: rgba(16, 33, 58, .9); }
 .lente .comandi button { min-width: 38px; height: 38px; padding: 0 12px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, .12); color: #ffffff; font: 700 16px/1 var(--body); cursor: pointer; }
@@ -436,36 +477,6 @@ h1 { font-weight: 700; font-size: 36px; letter-spacing: .01em; }
 .piede button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .piede svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .piede svg .pieno { fill: currentColor; stroke: none; }
-/* «Disegna» e i suoi strumenti (2026-11-14): acceso, il pulsante è giallo come le scelte delle preferenze */
-.piede button[aria-pressed="true"] { background: #ffd166; color: #10213a; }
-.piede button[aria-pressed="true"]:hover { background: #ffdc85; }
-.piede svg .sottile { stroke-width: 1.2; opacity: .7; }
-.piede svg .spesso { stroke-width: 3.2; opacity: .55; }
-.piede .strumenti { display: flex; align-items: center; gap: 6px 14px; flex-wrap: wrap; justify-content: flex-end; }
-.piede .strumenti[hidden] { display: none; }
-.piede .gruppo { display: flex; align-items: center; gap: 4px; }
-.piede .gruppo + .gruppo { padding-left: 14px; border-left: 1px solid var(--line); }
-.piede .strumenti button { margin: 0; padding: 0 10px; gap: 7px; font-size: 13px; letter-spacing: .06em; }
-.piede .colori button { width: 44px; justify-content: center; padding: 0; }
-.piede .colori .campione { width: 24px; height: 24px; border-radius: 50%; background: var(--colore); box-shadow: 0 0 0 2px #0b1830, 0 0 0 3.5px rgba(255, 255, 255, .55); }
-.piede .colori button[aria-pressed="true"] { background: rgba(255, 255, 255, .16); }
-.piede .colori button[aria-pressed="true"] .campione { box-shadow: 0 0 0 2px #0b1830, 0 0 0 4.5px #ffd166; }
-/* mentre si disegna la carta è una lavagna: la si trascina solo per disegnare, e segnaposto, nomi e fumetto non
-   prendono il tocco (la scheda si apre dall'elenco delle tappe) */
-#map.disegno .maplibregl-canvas-container { cursor: crosshair; }
-#map.disegno .maplibregl-marker, #map.disegno .maplibregl-popup { pointer-events: none; }
-/* i nomi degli strumenti solo sugli schermi larghi (le LIM sono di solito 1920 px): sotto, le icone con il nome al passaggio */
-@media (max-width: 1560px) { .piede .strumenti .testo { display: none; } }
-/* sul telefono gli strumenti vanno su una riga loro, sotto i comandi, tutti insieme */
-@media (max-width: 760px) {
-  .piede { flex-wrap: wrap; row-gap: 0; }
-  .piede .strumenti { width: 100%; flex-wrap: nowrap; justify-content: space-between; column-gap: 8px; padding-bottom: 2px; }
-  .piede .gruppo + .gruppo { padding-left: 6px; }
-  .piede .gruppo { gap: 2px; }
-  .piede .strumenti button { padding: 0 6px; }
-  .piede .colori button { width: 30px; }
-  .piede .colori .campione { width: 20px; height: 20px; }
-}
 /* la finestra delle preferenze: colori del pannello; i testi crescono con i caratteri scelti (em su 16px × --scala) */
 .preferenze { width: min(30em, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 1.5em 1.6em 1.3em; border: 1px solid var(--line);
   border-top: 4px solid #ffd166; border-radius: 14px; background: var(--panel); color: var(--ink); box-shadow: 0 20px 60px rgba(0, 0, 0, .55);
@@ -535,7 +546,6 @@ body.leggibile .geo-label, body.leggibile .pin .pl, body.leggibile .pin .pn, bod
 <div class="app">
   <aside class="panel" aria-label="Racconto del percorso">
     <header>
-      <p class="eyebrow"><span class="prototipo">Prototipo</span></p>
       <h1 id="titolo-cammino"></h1>
       <p class="meta" id="sottotitolo-cammino"></p>
     </header>
@@ -548,8 +558,14 @@ body.leggibile .geo-label, body.leggibile .pin .pl, body.leggibile .pin .pn, bod
     </section>
 
     <div class="nav">
-      <button class="btn primary" id="vedi" type="button">Visualizza il cammino</button>
-      <button class="btn" id="globe" type="button">Torna al globo</button>
+      <button class="btn primary" id="vedi" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20.5C5.5 13.5 10.5 9 18.5 7" stroke-dasharray="3.4 3"/><path d="M13.5 4.2L19 6.8l-2.6 5.4"/></svg>
+        Vai al cammino
+      </button>
+      <button class="btn globo" id="globe" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="3.8" ry="9"/><path d="M3 12h18M4.6 7.5h14.8M4.6 16.5h14.8"/></svg>
+        Torna al globo
+      </button>
     </div>
 
     <section class="tappe">
@@ -587,34 +603,6 @@ body.leggibile .geo-label, body.leggibile .pin .pl, body.leggibile .pin .pn, bod
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.3 9.2a2.8 2.8 0 1 1 3.9 2.6c-.8.4-1.2 1-1.2 1.8v.6"/><circle cx="12" cy="17.2" r=".9" class="pieno"/></svg>
         Aiuto
       </button>
-      <!-- la carta come lavagna, per la lezione alla LIM (2026-11-14): vedi «Disegno sulla carta» nello script -->
-      <button type="button" id="disegna" aria-pressed="false" aria-controls="strumenti-disegno">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1.2-4.6L15.6 5a2.1 2.1 0 0 1 3 3L8.2 18.4z"/><path d="M13.8 6.8l3 3"/><path d="M4 20h16" class="sottile"/></svg>
-        Disegna
-      </button>
-    </div>
-    <!-- gli strumenti, solo mentre si disegna: penna, evidenziatore, freccia, colore, annulla, cancella tutto -->
-    <div class="strumenti" id="strumenti-disegno" role="toolbar" aria-label="Strumenti di disegno" hidden>
-      <div class="gruppo" role="group" aria-label="Strumento">
-        <button type="button" data-strumento="penna" aria-pressed="true" aria-label="Penna" title="Penna">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20c3-1 4-4 7-7s5-6 7-8"/><path d="M15 4.5l4.5 4.5"/></svg><span class="testo">Penna</span>
-        </button>
-        <button type="button" data-strumento="evidenziatore" aria-pressed="false" aria-label="Evidenziatore" title="Evidenziatore">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 13.5l7-7 3 3-7 7z"/><path d="M8.5 13.5L6 19h5l.5-2.5"/><path d="M3 21h18" class="spesso"/></svg><span class="testo">Evidenziatore</span>
-        </button>
-        <button type="button" data-strumento="freccia" aria-pressed="false" aria-label="Freccia" title="Freccia">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19L19 5"/><path d="M10 5h9v9"/></svg><span class="testo">Freccia</span>
-        </button>
-      </div>
-      <div class="gruppo colori" role="group" aria-label="Colore"></div>
-      <div class="gruppo" role="group" aria-label="Correzioni">
-        <button type="button" id="disegno-annulla" aria-label="Annulla" aria-keyshortcuts="Control+Z" title="Annulla l'ultimo segno (Ctrl+Z)">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg><span class="testo">Annulla</span>
-        </button>
-        <button type="button" id="disegno-cancella" aria-label="Cancella tutto" title="Cancella tutti i segni">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"/><path d="M9.5 7V4.5h5V7"/><path d="M6.5 7l1 13h9l1-13"/><path d="M10.5 11v5.5M13.5 11v5.5"/></svg><span class="testo">Cancella tutto</span>
-        </button>
-      </div>
     </div>
   </footer>
 </div>
@@ -679,7 +667,7 @@ body.leggibile .geo-label, body.leggibile .pin .pl, body.leggibile .pin .pn, bod
   <h2 id="titolo-aiuto" tabindex="-1" autofocus>Come si segue il cammino</h2>
 
   <h3>Segui il racconto</h3>
-  <p>Dal globo, <strong>Visualizza il cammino</strong> porta sulla regione e mostra l’intero percorso. Con
+  <p>Dal globo, <strong>Vai al cammino</strong> porta sulla regione e mostra l’intero percorso. Con
     <strong>Successiva</strong> e <strong>Precedente</strong>, sotto «Tappe», vai da una tappa all’altra: la carta si
     sposta sul tratto e la linea continua mostra la strada già fatta. Puoi anche scegliere una tappa dall’elenco.
     <strong>Torna al globo</strong> ricomincia da capo.</p>
@@ -700,13 +688,6 @@ body.leggibile .geo-label, body.leggibile .pin .pl, body.leggibile .pin .pn, bod
     <li><strong>Con la tastiera</strong>: seleziona la carta con Tab, poi frecce per spostarti, + e − per lo zoom.</li>
     <li><strong>La legenda</strong> si sposta trascinandola dalla maniglia in alto; un doppio clic sulla maniglia la rimette al suo posto.</li>
   </ul>
-
-  <h3>Disegna sulla carta</h3>
-  <p>Con <strong>Disegna</strong>, in basso, la carta diventa una lavagna: scegli penna, evidenziatore o freccia e un
-    colore, poi disegna con il mouse, con la penna della LIM o con un dito. I segni restano sui luoghi anche quando la
-    carta si sposta o cambi tappa. <strong>Annulla</strong> toglie l’ultimo segno, <strong>Cancella tutto</strong> li
-    toglie tutti. Premi di nuovo <strong>Disegna</strong> (o Esc) per tornare a muovere la carta: i segni restano finché
-    non li cancelli o ricarichi la pagina.</p>
 
   <h3>Leggi meglio</h3>
   <p>Con il pulsante <strong>Accessibilità</strong>, in basso a sinistra, puoi ingrandire i caratteri, scrivere tutto in
@@ -772,6 +753,19 @@ try {
 document.title = DATI.epoche.length ? `${DATI.nome}, allora e oggi` : DATI.nome;
 $("titolo-cammino").textContent = DATI.titolo;
 $("sottotitolo-cammino").textContent = DATI.sottotitolo ?? "";
+// Il titolo su una riga sola (2026-11-23): si rimpicciolisce di un pixel alla volta finché ci sta, fino a 24 px;
+// se neanche così ci sta (un titolo lungo, caratteri molto grandi), va a capo nella sua grandezza di sempre.
+// Si rimisura quando cambia la larghezza del pannello, quando arrivano i caratteri e con le preferenze.
+function adattaTitolo() {
+  const titolo = document.getElementById("titolo-cammino");
+  titolo.style.fontSize = "";
+  titolo.classList.add("una-riga");
+  let px = parseFloat(getComputedStyle(titolo).fontSize);
+  while (titolo.scrollWidth > titolo.clientWidth && px > 24) titolo.style.fontSize = `${--px}px`;
+  if (titolo.scrollWidth > titolo.clientWidth) { titolo.style.fontSize = ""; titolo.classList.remove("una-riga"); }
+}
+new ResizeObserver(adattaTitolo).observe(document.querySelector(".panel header"));
+document.fonts.ready.then(adattaTitolo);
 
 // Le tappe, con i nomi che usa il resto della pagina. Il tracciato va dalla tappa precedente a
 // questa; se manca, è una linea dritta.
@@ -791,7 +785,8 @@ const INTRO = [
 
 const TOTAL = INTRO.length + STOPS.length;
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-const isNarrow = () => matchMedia("(max-width: 760px)").matches;
+// schermo piccolo: telefono, anche in orizzontale (poca altezza, dal 2026-11-23)
+const isNarrow = () => matchMedia("(max-width: 760px), (max-height: 500px)").matches;
 
 /* ---------- Geometria del percorso ---------- */
 function partial(path, t) {
@@ -878,9 +873,7 @@ const style = {
     // satellite mondiale NASA, letto da bmng/bmng.pmtiles (generato con bmng/genera_tile_bmng.py)
     bmng: { type: "raster", url: "pmtiles://" + new URL("../bmng/bmng.pmtiles", location.href).href, tileSize: 512,
       attribution: "Immagini: NASA Earth Observatory, Blue Marble Next Generation" },
-    anim: { type: "geojson", data: fc([]) },
-    // i segni disegnati da chi guarda (vedi «Disegno sulla carta»)
-    disegni: { type: "geojson", data: fc([]) }
+    anim: { type: "geojson", data: fc([]) }
   },
   layers: [
     { id: "sea", type: "background", paint: { "background-color": SEA } },
@@ -936,15 +929,7 @@ const style = {
     // le punte di freccia della cartina, nel verso del viaggio (ruotano con la carta)
     { id: "frecce", type: "symbol", source: "frecce", layout: { visibility: "none", "icon-image": "freccia", "icon-rotate": ["get", "rotazione"],
       "icon-rotation-alignment": "map", "icon-allow-overlap": true, "icon-ignore-placement": true,
-      "icon-size": ["interpolate", ["linear"], ["zoom"], 3, .65, 8, 1.1] } },
-    // i segni di chi guarda, sopra tutto il resto della carta (i nomi e i segnaposto, che sono nella pagina, restano
-    // sopra): l'evidenziatore largo e trasparente, penna e frecce piene con un bordo scuro che le stacca dal satellite
-    { id: "disegni-evidenziatore", type: "line", source: "disegni", filter: ["==", ["get", "strumento"], "evidenziatore"],
-      layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": ["get", "colore"], "line-width": 22, "line-opacity": .42 } },
-    { id: "disegni-bordo", type: "line", source: "disegni", filter: ["!=", ["get", "strumento"], "evidenziatore"],
-      layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#0a0e14", "line-width": 8, "line-opacity": .55 } },
-    { id: "disegni-penna", type: "line", source: "disegni", filter: ["!=", ["get", "strumento"], "evidenziatore"],
-      layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": ["get", "colore"], "line-width": 4.5 } }
+      "icon-size": ["interpolate", ["linear"], ["zoom"], 3, .65, 8, 1.1] } }
   ]
 };
 
@@ -956,10 +941,20 @@ const map = new maplibregl.Map({
   attributionControl: { compact: true, customAttribution: "Natural Earth" },
   renderWorldCopies: false, maxPitch: 0,
   // oltre lo zoom 8 il satellite NASA (500 m per pixel) non aggiunge dettaglio; sotto 0,5 il globo diventa troppo piccolo
-  minZoom: 0.5, maxZoom: 8
+  minZoom: 0.5, maxZoom: 8,
+  // i comandi della carta in italiano, anche per i lettori di schermo
+  locale: { "AttributionControl.ToggleAttribution": "Mostra o nascondi le fonti", "NavigationControl.ZoomIn": "Avvicina", "NavigationControl.ZoomOut": "Allontana" }
 });
 map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "bottom-right");
 const mapEl = document.getElementById("map");
+// Su una carta piccola (telefono, anche in orizzontale) le fonti partono chiuse nel pulsante «i» (2026-11-23): aperte
+// coprivano tutto il fondo della carta, e la legenda, spostata in basso, ci finiva sopra. Si aprono toccando «i».
+map.once("load", () => {
+  if (mapEl.clientWidth > 640 && mapEl.clientHeight > 500) return;
+  const fonti = mapEl.querySelector(".maplibregl-ctrl-attrib");
+  fonti?.classList.remove("maplibregl-compact-show");
+  fonti?.removeAttribute("open");
+});
 
 /* ---------- Epoche: cosa mostra la carta in ciascuna ---------- */
 // Una sola epoca per volta. Questa tabella è la regola per ogni itinerario e ogni scheda:
@@ -1481,7 +1476,7 @@ function disponiMondo() {
   document.querySelectorAll(".panel, #polbox, .maplibregl-ctrl-bottom-right").forEach(el => { const q = rettangolo(el, base, 0); q.interfaccia = true; presi.push(q); });
   // i nomi che possono comparire ora, con la loro posizione sullo schermo
   const candidati = [];
-  for (const e of z < ZOOM_NOMI ? [] : mondo) {
+  for (const e of z < ZOOM_NOMI || voloSenzaNomi ? [] : mondo) {
     if (e.z > z && !e.sempre) continue; // compare più da vicino (un nome «sempre visibile» no)
     // nomi di oggi e nomi antichi solo nella loro epoca (vedi EPOCHE); la geografia fisica sempre
     if (e.gruppo !== "fisici" && !EPOCHE[epoca].nomi.includes(e.gruppo)) continue;
@@ -1506,6 +1501,10 @@ function disponiMondo() {
   for (const [e, p] of candidati) {
     if ((e.tipo !== "capitale" && e.tipo !== "capitale-antica") || !p) continue;
     const q = [p.x - 5, p.y - 5, p.x + 5, p.y + 5];
+    // due capitali quasi sullo stesso punto (Kinshasa e Brazzaville, a 9 km): si fissa solo la prima, la più
+    // importante (mondo.js le mette in ordine); la seconda compare quando, avvicinandosi, i quadratini si separano.
+    // Prima si bloccavano a vicenda e sparivano tutte e due, come Roma con la Città del Vaticano (2026-11-23).
+    if (presi.some(r => r.di && siToccano(r, q))) continue;
     q.di = e;
     presi.push(q);
   }
@@ -1635,6 +1634,17 @@ function disponiFiletti(elenco, presi, ora, W, H) {
 }
 function chiediDisposizione() {
   if (!disposizioneChiesta) { disposizioneChiesta = true; requestAnimationFrame(disponiMondo); }
+}
+// Nel lungo volo tra il globo e la regione del cammino (andata e ritorno) non compare nessun nome (2026-11-23):
+// prima, avvicinandosi, sfilavano i nomi di tantissimi Stati. Tornano quando la carta arriva, o quando chi guarda
+// ferma il volo toccando la carta. I voli brevi, da una tappa all'altra, tengono i nomi.
+let voloSenzaNomi = false;
+function senzaNomiFinoAllArrivo() {
+  voloSenzaNomi = true;
+  chiediDisposizione();
+  const arrivo = () => { voloSenzaNomi = false; chiediDisposizione(); };
+  // senza animazioni (movimento ridotto) la carta è già arrivata
+  if (map.isMoving()) map.once("moveend", arrivo); else arrivo();
 }
 map.on("move", chiediDisposizione);
 map.on("resize", () => rifaiPostiStati());
@@ -1844,13 +1854,14 @@ function zoomVerso(nuovo, cx, cy) {
   applicaZoom();
 }
 const centroVista = () => { const r = vista.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
-// l'immagine scelta della galleria, adattata allo schermo, con numero, didascalia e crediti in alto
+// l'immagine scelta della galleria, adattata allo schermo, con il numero e i crediti in alto; la didascalia no
+// (tolta il 2026-11-27, richiesta di Tommaso: resta nella scheda, sotto l'immagine)
 function caricaLente() {
   const im = galleria[indiceImmagine];
   immagineGrande.src = im.src; immagineGrande.alt = im.alt;
   $("lente-crediti").innerHTML = [
     galleria.length > 1 ? `<span class="numero">${indiceImmagine + 1} / ${galleria.length}</span>` : "",
-    [im.didascalia && `<strong>${esc(im.didascalia)}</strong>`, esc(im.crediti ?? "")].filter(Boolean).join(" · "),
+    esc(im.crediti ?? ""),
   ].join("");
   livello = 1; sx = 0; sy = 0; applicaZoom();
 }
@@ -1928,6 +1939,7 @@ async function applicaAccessibilita(nomiDaRifare) {
   });
   try { localStorage.setItem(ACCESSIBILITA, JSON.stringify(accessibilita)); } catch {}
   if (nomiDaRifare) rifaiNomiSullaCarta();
+  adattaTitolo(); // caratteri più grandi, maiuscolo o un altro carattere: il titolo si rimisura
   chiediDisposizione(); // una legenda più grande occupa più carta: si rifà lo spazio per i nomi
 }
 // i livelli dei caratteri, ognuno scritto nella sua grandezza (come nell'Atlante)
@@ -2006,6 +2018,9 @@ function sistemaLegenda() {
   if (mapEl.classList.contains("hide-pins") || legendaSpostata || trascinamentoLegenda) return;
   const tappe = pins.map(p => p.getBoundingClientRect()).filter(r => r.width);
   if (popup.isOpen()) tappe.push(popup.getElement().getBoundingClientRect());
+  // anche le fonti in basso: la legenda non ci finisce sopra (sul telefono piccolo succedeva, 2026-11-23)
+  const fonti = mapEl.querySelector(".maplibregl-ctrl-attrib")?.getBoundingClientRect();
+  if (fonti?.width) tappe.push(fonti);
   const copre = () => {
     const l = polbox.getBoundingClientRect();
     return tappe.filter(r => r.left < l.right + 6 && r.right > l.left - 6 && r.top < l.bottom + 6 && r.bottom > l.top - 6).length;
@@ -2171,6 +2186,8 @@ function go(n) {
       apriFumetto(s);
     }, reduce ? 0 : 2300);
   }
+  // dal globo alla regione o ritorno: il volo è lungo e si fa senza nomi (vedi senzaNomiFinoAllArrivo)
+  if ((prev === 0) !== (n === 0)) senzaNomiFinoAllArrivo();
 
   if (isNarrow() && prev !== n) { const pnl = document.querySelector(".panel"); pnl.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" }); }
   $("prev").disabled = n === 0;
@@ -2178,7 +2195,7 @@ function go(n) {
   $("count").textContent = si >= 0 ? `${si + 1} / ${STOPS.length}` : "";
 }
 
-// «Visualizza il cammino» è sempre disponibile: torna alla panoramica, con tutto il percorso inquadrato
+// «Vai al cammino» è sempre disponibile: torna alla panoramica, con tutto il percorso inquadrato
 // e tutte le tappe bianche, come se nessuna fosse ancora stata raggiunta
 function vediCammino() {
   spin = false;
@@ -2196,145 +2213,6 @@ document.addEventListener("keydown", e => {
   if (e.target.closest("input, textarea, select, .maplibregl-canvas") || document.querySelector("dialog[open]")) return;
   if (e.key === "ArrowRight") go(step + 1);
   if (e.key === "ArrowLeft") go(step - 1);
-});
-
-/* ---------- Disegno sulla carta ---------- */
-// «Disegna», in fondo al sito, fa della carta una lavagna per la lezione alla LIM (2026-11-14): penna, evidenziatore e
-// freccia, quattro colori, «Annulla» (anche Ctrl+Z) e «Cancella tutto» (che si può annullare). I segni stanno sui luoghi,
-// non sullo schermo: restano dove sono spostando la carta, cambiando tappa o epoca. Mentre si disegna la carta non si
-// trascina (la rotellina e due dita la ingrandiscono ancora), e segnaposto, nomi e fumetto non prendono il tocco; Esc o
-// di nuovo «Disegna» tornano alla carta di sempre, con i segni. I segni non si salvano: spariscono ricaricando la pagina.
-const COLORI_DISEGNO = [["Magenta", "#ff3dbd"], ["Giallo", "#ffd60a"], ["Azzurro", "#38bdf8"], ["Bianco", "#ffffff"]];
-const INTERAZIONI_SOSPESE = ["dragPan", "dragRotate", "doubleClickZoom", "boxZoom"];
-const disegno = {
-  attivo: false, strumento: "penna", colore: COLORI_DISEGNO[0][1],
-  tratti: [], storia: [], // i segni finiti e, per «Annulla», gli elenchi di prima di ogni cambiamento
-  // il segno che si sta disegnando: { strumento, colore, luoghi ([lng, lat] di ogni punto, presi mentre si disegna, così
-  // un colpo di rotellina a metà non lo deforma), ultimo (l'ultimo punto sullo schermo), puntatore }
-  corrente: null,
-  sospese: []             // le interazioni della carta spente mentre si disegna
-};
-const pulsanteDisegna = $("disegna"), strumentiDisegno = $("strumenti-disegno");
-COLORI_DISEGNO.forEach(([nome, valore], i) => {
-  const b = document.createElement("button");
-  b.type = "button"; b.dataset.colore = valore; b.title = nome;
-  b.setAttribute("aria-label", `Colore ${nome.toLowerCase()}`); b.setAttribute("aria-pressed", String(i === 0));
-  b.innerHTML = `<span class="campione" style="--colore: ${valore}"></span>`;
-  strumentiDisegno.querySelector(".colori").appendChild(b);
-});
-const scegli = (gruppo, attributo, valore) => gruppo.querySelectorAll(`[data-${attributo}]`)
-  .forEach(b => b.setAttribute("aria-pressed", String(b.dataset[attributo] === valore)));
-strumentiDisegno.querySelectorAll("[data-strumento]").forEach(b => b.addEventListener("click", () => {
-  disegno.strumento = b.dataset.strumento; scegli(strumentiDisegno, "strumento", disegno.strumento);
-}));
-strumentiDisegno.querySelectorAll("[data-colore]").forEach(b => b.addEventListener("click", () => {
-  disegno.colore = b.dataset.colore; scegli(strumentiDisegno, "colore", disegno.colore);
-}));
-
-function attivaDisegno(si) {
-  if (si === disegno.attivo) return;
-  disegno.attivo = si;
-  if (si) {
-    spin = false; // il globo smette di girare
-    disegno.sospese = INTERAZIONI_SOSPESE.filter(n => map[n].isEnabled());
-    disegno.sospese.forEach(n => map[n].disable());
-  } else {
-    annullaCorrente();
-    disegno.sospese.forEach(n => map[n].enable());
-  }
-  mapEl.classList.toggle("disegno", si);
-  pulsanteDisegna.setAttribute("aria-pressed", String(si));
-  strumentiDisegno.hidden = !si;
-  aggiornaPulsantiDisegno();
-}
-pulsanteDisegna.addEventListener("click", () => attivaDisegno(!disegno.attivo));
-
-// un punto dello schermo come luogo [lng, lat] (null fuori dal globo)
-const luogoDi = p => { const l = map.unproject(p); return Number.isFinite(l.lng) && Number.isFinite(l.lat) ? [l.lng, l.lat] : null; };
-// un segno come elemento della carta. La freccia è un tratto dritto con la punta disegnata quando la si finisce, lunga
-// 18 px sullo schermo, che poi cresce e cala con lo zoom come il resto del segno.
-function elementoDiSegno({ strumento, colore, luoghi }) {
-  let linee;
-  if (strumento === "freccia") {
-    const [a, b] = [map.project(luoghi[0]), map.project(luoghi.at(-1))], l = Math.hypot(b.x - a.x, b.y - a.y) || 1;
-    const [dx, dy] = [(b.x - a.x) / l, (b.y - a.y) / l], punta = Math.min(18, l * .6);
-    const barba = s => { const c = Math.cos(s), n = Math.sin(s); return luogoDi([b.x - punta * (dx * c - dy * n), b.y - punta * (dx * n + dy * c)]); };
-    linee = [luoghi, [barba(.5), luoghi.at(-1), barba(-.5)].filter(Boolean)];
-  } else {
-    linee = [luoghi.length > 1 ? luoghi : [luoghi[0], luoghi[0]]]; // un tocco solo lascia un punto
-  }
-  return { type: "Feature", properties: { strumento, colore }, geometry: { type: "MultiLineString", coordinates: linee } };
-}
-let disegnoChiesto = false;
-function ridisegna() {
-  if (disegnoChiesto) return;
-  disegnoChiesto = true;
-  requestAnimationFrame(() => {
-    disegnoChiesto = false;
-    const corrente = disegno.corrente ? [elementoDiSegno(disegno.corrente)] : [];
-    map.getSource("disegni").setData(fc([...disegno.tratti, ...corrente]));
-  });
-}
-function aggiornaPulsantiDisegno() {
-  $("disegno-annulla").disabled = !disegno.storia.length;
-  $("disegno-cancella").disabled = !disegno.tratti.length;
-}
-function cambiaTratti(nuovi) {
-  disegno.storia.push(disegno.tratti);
-  disegno.tratti = nuovi;
-  aggiornaPulsantiDisegno();
-  ridisegna();
-}
-function annullaUltimo() {
-  if (!disegno.storia.length) return;
-  disegno.tratti = disegno.storia.pop();
-  aggiornaPulsantiDisegno();
-  ridisegna();
-}
-function annullaCorrente() { if (disegno.corrente) { disegno.corrente = null; ridisegna(); } }
-$("disegno-annulla").addEventListener("click", annullaUltimo);
-$("disegno-cancella").addEventListener("click", () => { if (disegno.tratti.length) cambiaTratti([]); });
-
-// il disegno con il mouse, la penna della LIM o un dito; un secondo dito vuol dire che si ingrandisce: il segno si lascia
-const lavagna = map.getCanvasContainer();
-const puntoSullaCarta = e => { const r = lavagna.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
-lavagna.addEventListener("pointerdown", e => {
-  if (!disegno.attivo) return;
-  if (!e.isPrimary || disegno.corrente) { annullaCorrente(); return; }
-  if (e.button > 0) return;
-  const p = puntoSullaCarta(e), luogo = luogoDi(p);
-  if (!luogo) return; // fuori dal globo
-  e.preventDefault();
-  disegno.corrente = { strumento: disegno.strumento, colore: disegno.colore, luoghi: [luogo], ultimo: p, inizio: p, puntatore: e.pointerId };
-  lavagna.setPointerCapture?.(e.pointerId);
-  ridisegna();
-});
-lavagna.addEventListener("pointermove", e => {
-  const c = disegno.corrente;
-  if (!c || e.pointerId !== c.puntatore) return;
-  const p = puntoSullaCarta(e);
-  if (Math.hypot(p[0] - c.ultimo[0], p[1] - c.ultimo[1]) < 2) return;
-  const luogo = luogoDi(p);
-  if (!luogo) return;
-  c.ultimo = p;
-  if (c.strumento === "freccia") c.luoghi = [c.luoghi[0], luogo];
-  else c.luoghi.push(luogo);
-  ridisegna();
-});
-function fineSegno(e) {
-  const c = disegno.corrente;
-  if (!c || e.pointerId !== c.puntatore) return;
-  disegno.corrente = null;
-  // una freccia senza lunghezza (un tocco) non è una freccia
-  if (c.strumento === "freccia" && Math.hypot(c.ultimo[0] - c.inizio[0], c.ultimo[1] - c.inizio[1]) < 8) { ridisegna(); return; }
-  cambiaTratti([...disegno.tratti, elementoDiSegno(c)]);
-}
-lavagna.addEventListener("pointerup", fineSegno);
-lavagna.addEventListener("pointercancel", e => { if (disegno.corrente?.puntatore === e.pointerId) annullaCorrente(); });
-document.addEventListener("keydown", e => {
-  if (!disegno.attivo || e.defaultPrevented || document.querySelector("dialog[open]")) return;
-  if (e.key === "Escape") { e.preventDefault(); attivaDisegno(false); pulsanteDisegna.focus(); }
-  else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "z") { e.preventDefault(); annullaUltimo(); }
 });
 
 /* ---------- Zoom e rotazione iniziale ---------- */

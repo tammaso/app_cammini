@@ -84,6 +84,7 @@ SENZA_CAPITALE = {
     "PSX": "Natural Earth non indica una capitale (segna Ramallah come sede amministrativa). Da decidere con la redazione.",
     "NRU": "Nauru non ha una capitale ufficiale: il governo ha sede a Yaren.",
     "SAH": "Territorio conteso: Natural Earth indica come capitale secondaria Bir Lehlu, sede della Repubblica Saharawi, che l'Italia non riconosce.",
+    "VAT": "Città-Stato dentro Roma: basta il nome dello Stato. Il simbolo della capitale, a 2,4 km da quello di Roma, toglieva il posto a Roma, che non compariva mai (tolto il 2026-11-23).",
 }
 
 # Nomi italiani corretti rispetto a Natural Earth: (nome di Natural Earth, nome da mostrare, nota).
@@ -93,6 +94,7 @@ NOMI_CAPITALI = {
     "Città di San Marino": ("San Marino", "Forma usata negli atlanti."),
     "Bogotà": ("Bogotá", "Grafia con l'accento acuto, come in spagnolo."),
     "Male": ("Malé", "Grafia corrente."),
+    "Melekeok": ("Ngerulmud", "Capitale di Palau dal 2006; Melekeok è lo Stato federato in cui si trova."),
 }
 
 # Casi da far guardare comunque alla redazione.
@@ -101,6 +103,8 @@ DA_VERIFICARE = {
     "KOS": "Stato riconosciuto dall'Italia, non da tutti i Paesi.",
     "KWT": "Natural Earth scrive «Al Kuwait»: verificare la forma italiana (Kuwait City, Kuwait).",
     "UKR": "Natural Earth scrive «Kiev»; nell'uso recente si trova anche «Kyiv».",
+    "MMR": "Lo Stato è scritto «Birmania», come in Natural Earth; la Farnesina usa «Myanmar».",
+    "LKA": "Colombo è la capitale commerciale e la sede di quasi tutto il governo; la capitale ufficiale è Sri Jayawardenepura Kotte, a 10 km.",
 }
 
 
@@ -125,10 +129,30 @@ CLASSI_CITTA = {"Populated place", "Populated Place", "Admin-1 capital", "Admin-
                 "Admin-0 region capital", "Admin-0 capital", "Admin-0 capital alt"}
 LIMITE_CITTA = 5  # MIN_ZOOM: circa 250 grandi città nel mondo (Gerusalemme, Aleppo, Alessandria)
 
-# Nomi italiani di Natural Earth da sistemare.
+# Nomi italiani di Natural Earth da sistemare: per nome italiano o, quando quello italiano è sbagliato per più
+# voci diverse, per nome inglese (NAME). Dal 2026-11-23 anche le traduzioni sbagliate e i nomi lasciati in inglese
+# o in portoghese.
 NOMI_FISICI = {
     "America meridionale": "America del Sud",
     "governatorato di Musandam": "Penisola di Musandam",
+    "APPENNINI": "Appennini",  # Natural Earth: «Appennino ligure», scritto in mezzo all'Abruzzo
+    "MONGOLIAN PLATEAU": "Altopiano della Mongolia",  # Natural Earth: «Grande Mongolia»
+    "CORD. CENTRAL": "Cordigliera Centrale",  # Natural Earth: «Cordillera Blanca», che è solo una sua parte
+    "CORDILLERA ORIENTAL": "Cordigliera Orientale",
+    "BRAZILIAN HIGHLANDS": "Altopiano brasiliano",
+    "PLANALTO CENTRAL": "Altopiano centrale brasiliano",
+    "PLANALTO DO MATO GROSSO": "Altopiano del Mato Grosso",
+    "CRYSTAL MOUNTAINS": "Monti di Cristallo",
+    "SELWYN MTS.": "Monti Selwyn",
+}
+
+# Città: nomi italiani da sistemare e città da non mostrare.
+NOMI_CITTA = {
+    "Puebla de Zaragoza": "Puebla",  # il nome ufficiale intero, sugli atlanti solo «Puebla»
+    "Tientsin": "Tianjin",  # trascrizione superata
+}
+CITTA_ESCLUSE = {
+    ("Delhi", "IND"),  # a 8 km dalla capitale Nuova Delhi: un secondo nome quasi sullo stesso punto
 }
 
 
@@ -220,8 +244,11 @@ def capitali(elenco_stati):
         lng, lat = round(scelta["LONGITUDE"], 3), round(scelta["LATITUDE"], 3)
         # Le capitali compaiono tutte insieme, e mai prima del nome del loro Stato.
         z = round(max(stato["z"], ZOOM_CAPITALI), 2)
-        tenute.append({"nome": nome, "lng": lng, "lat": lat, "z": z, "id": scelta["NE_ID"]})
+        tenute.append({"nome": nome, "lng": lng, "lat": lat, "z": z, "id": scelta["NE_ID"], "importanza": scelta["MIN_ZOOM"]})
         righe.append([stato["nome"], nome, nome_ne, lat, lng, esito, nota])
+    # prima le capitali più importanti: quando due quadratini si sovrappongono (Kinshasa e Brazzaville, a 9 km),
+    # la pagina fissa il primo e lascia comparire il secondo solo avvicinandosi
+    tenute.sort(key=lambda c: c["importanza"])
     return tenute, righe
 
 
@@ -231,8 +258,11 @@ def citta(capitali_tenute):
         p = f["properties"]
         if p["NE_ID"] in escluse or p["FEATURECLA"] not in CLASSI_CITTA or p["MIN_ZOOM"] >= LIMITE_CITTA:
             continue
+        if (p["NAME"], p["ADM0_A3"]) in CITTA_ESCLUSE:
+            continue
+        nome = p["NAME_IT"] or p["NAME"]
         # le città compaiono più da vicino di quanto indica Natural Earth: prima Stati e capitali
-        yield ["citta", p["NAME_IT"] or p["NAME"], round(p["LONGITUDE"], 3), round(p["LATITUDE"], 3), p["MIN_ZOOM"]]
+        yield ["citta", NOMI_CITTA.get(nome, nome), round(p["LONGITUDE"], 3), round(p["LATITUDE"], 3), p["MIN_ZOOM"]]
 
 
 def geografia_fisica(nomi_stati):
@@ -242,7 +272,7 @@ def geografia_fisica(nomi_stati):
             yield [CLASSI_MARINE[p["featurecla"]], maiuscola(p["name_it"]), *punto_interno(f["geometry"]), round(max(0.5, p["min_label"] - 1), 2)]
     for f in scarica("ne_10m_geography_regions_polys"):
         p = f["properties"]
-        nome = maiuscola(NOMI_FISICI.get(p["NAME_IT"], p["NAME_IT"]))
+        nome = maiuscola(NOMI_FISICI.get(p["NAME"], NOMI_FISICI.get(p["NAME_IT"], p["NAME_IT"])))
         # l'Antartide c'è già tra gli Stati; le sue terre interne sono fuori tema
         if (p["FEATURECLA"] in CLASSI_REGIONI and p["MIN_LABEL"] <= LIMITE_REGIONI
                 and nome not in nomi_stati and p["REGION"] != "Antarctica"):

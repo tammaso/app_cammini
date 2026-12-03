@@ -2,7 +2,7 @@
 // L'epoca non cambia mai da sola passando da un passo all'altro: solo il globo torna su «Oggi».
 import { expect, test } from './portale.ts';
 
-test('«Visualizza il cammino» porta alla panoramica: solo testo, tutte le tappe bianche', async ({ portale, page }) => {
+test('«Vai al cammino» porta alla panoramica: solo testo, tutte le tappe bianche', async ({ portale, page }) => {
   await portale.apri();
   await portale.vediCammino();
   const { cammino } = portale.dati;
@@ -70,7 +70,7 @@ test('«Precedente», l\'elenco delle tappe e le frecce della tastiera', async (
   await expect(page.locator('#text')).toHaveText(portale.dati.cammino.panoramica.testo);
 });
 
-test('da una tappa, «Visualizza il cammino» torna alla panoramica senza tappe percorse', async ({ portale, page }) => {
+test('da una tappa, «Vai al cammino» torna alla panoramica senza tappe percorse', async ({ portale, page }) => {
   await portale.apri();
   await portale.tappaDallElenco(3);
   await portale.vediCammino();
