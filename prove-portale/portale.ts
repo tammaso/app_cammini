@@ -54,6 +54,7 @@ export function agganciaLaCarta() {
 
 export interface Opzioni {
   cammino?: string; // id del cammino (cammino.html?cammino=…); senza, il primo dell'indice
+  indirizzo?: string; // si apre questo ?cammino= invece del cammino (un cammino padre, che non ha una cartella)
   // per provare casi che i dati di oggi non hanno (una galleria di più immagini): si cambia il cammino.json
   // che arriva alla pagina, non il file
   cambiaDati?: (cammino: Cammino) => void;
@@ -76,7 +77,7 @@ export class Portale {
     });
   }
 
-  async apri({ cammino, cambiaDati }: Opzioni = {}) {
+  async apri({ cammino, indirizzo, cambiaDati }: Opzioni = {}) {
     this.dati = datiCammino(cammino);
     if (cambiaDati) {
       const dati = structuredClone(this.dati.cammino);
@@ -85,7 +86,9 @@ export class Portale {
       await this.page.route(`**/cammini/${dati.id}/cammino.json`, (r) => r.fulfill({ json: dati }));
     }
     await this.page.addInitScript(agganciaLaCarta);
-    await this.page.goto(cammino ? `cammino.html?cammino=${cammino}` : 'cammino.html');
+    // senza indirizzo la pagina apre il primo cammino dell'indice, o il suo padre
+    const apre = indirizzo ?? cammino ?? (indice.cammini[0].padre ? indice.cammini[0].id : null);
+    await this.page.goto(apre ? `cammino.html?cammino=${apre}` : 'cammino.html');
     await this.page.waitForFunction(() => (window as any).__mappa?.loaded(), null, { timeout: 60_000 });
     await this.page.evaluate(() => document.fonts.ready);
     await this.attendi();

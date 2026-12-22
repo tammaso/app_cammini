@@ -1,11 +1,13 @@
 // La pagina si apre sul globo, in «Oggi», con il satellite e senza errori.
-import { expect, test } from './portale.ts';
+import { expect, indice, test } from './portale.ts';
 
 test('si apre sul globo, in «Oggi», con il testo del globo e senza nomi sulla carta', async ({ portale, page }) => {
   await portale.apri();
   const { cammino, pulsanti } = portale.dati;
-  await expect(page).toHaveTitle(cammino.epoche.length ? `${cammino.nome}, allora e oggi` : cammino.nome);
-  await expect(page.locator('#titolo-cammino')).toHaveText(cammino.titolo);
+  const idPadre = indice.cammini.find((c) => c.id === cammino.id)?.padre;
+  const padre = indice.padri?.find((p) => p.id === idPadre)?.titolo; // un sottocammino ha in testa il titolo del padre
+  await expect(page).toHaveTitle(padre ? `${cammino.titolo} · ${padre}` : cammino.epoche.length ? `${cammino.nome}, allora e oggi` : cammino.nome);
+  await expect(page.locator('#titolo-cammino')).toHaveText(padre ?? cammino.titolo);
   await expect(page.locator('#text')).toHaveText(cammino.globo.testo);
   // le epoche: le storiche in ordine di anno, poi «Oggi»; sul globo vale sempre «Oggi»
   await expect(portale.legenda.locator('.seg button')).toHaveText(pulsanti);

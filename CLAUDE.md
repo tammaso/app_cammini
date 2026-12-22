@@ -83,6 +83,27 @@ Lingua di lavoro: italiano, anche per testi dell'interfaccia, commenti nel codic
   Abramo nel formato dal 2026-11-13: Sichem «Tell Balata (Nablus), Cisgiordania», Egitto «Mit Rahina (Menfi),
   presso il Cairo, Egitto»; Mòria resta «Gerusalemme, secondo la tradizione», senza Stato (da decidere con la
   redazione, come le capitali).
+- **Sottocammini** (2026-12-22, richiesta di Tommaso): un cammino può essere diviso in più percorsi («Il cammino di Mosè»: «In
+  Egitto» e «L'Esodo»). Il **cammino padre** ha indirizzo, titolo, una riga «Dove» e la **descrizione** che si legge sul globo;
+  tappe, legenda, epoche e panoramica sono dei sottocammini, cammini come gli altri, ognuno con il suo indirizzo.
+  *Portale*: `cammino.html?cammino=mose` (adatto al QR del libro) mostra titolo, descrizione, tendina «Scegli il percorso» e globo,
+  senza legenda, tappe e pulsanti (`body.padre`: `DATI` è un cammino vuoto); scegliendo si apre la pagina del sottocammino, dal
+  globo, con lo stesso titolo e la stessa descrizione e con le sue tappe, legenda ed epoche; la tendina resta per passare
+  all'altro, sempre tra il testo e i pulsanti (`mostraPercorsi`). È un menu di collegamenti (`<details>`), non un `<select>`: con la tastiera le frecce di un
+  `<select>` chiuso cambierebbero pagina da sole. **Con un figlio solo la
+  tendina non c'è** (richiesta di Tommaso): l'indirizzo del padre apre direttamente quel sottocammino, con il suo titolo sotto
+  quello del padre; la tendina compare da sola quando i figli sono due o più, allo stesso indirizzo. Senza indirizzo, se il
+  primo cammino dell'indice è una parte si apre il suo padre.
+  *File*: `indice.json` ha `padri` (id, titolo, `globo`; solo quelli con almeno un sottocammino, senza cartella) e ogni
+  sottocammino `padre` (l'id); in `cammino.json` il `globo` di un sottocammino è quello del padre (`componiCammino`).
+  *Backoffice*: `/cammini/padre/[id]` (testi, elenco dei sottocammini, «+ Sottocammino»), da «Nuovo cammino padre» nell'elenco;
+  «Fa parte di» nella pagina del cammino. In un sottocammino i testi del globo non si mostrano (quelli che aveva restano
+  salvati). Un indirizzo è di un cammino o di un padre, mai di tutti e due; un padre si elimina solo senza sottocammini, e un
+  sottocammino pubblicato non lascia il padre finché non torna in bozza (l'indirizzo del padre può essere nel QR). Tabella
+  `cammini_padre` e `cammini.padre_id` (migrazione 009). Un cammino nuovo va in fondo all'ordine (`prossimoOrdine`), che vale
+  anche per la tendina. Il confronto prima di pubblicare vede padri nuovi o cambiati, cambio di padre e di ordine. Un cammino
+  ancora senza tappe resta sul globo («Vai al cammino» e «Successiva» spenti; prima dava errore). Prove in `db.test.ts` e
+  `prove-portale/sottocammini.spec.ts`.
 - **Dati del portale separati dalla pagina** (2026-11-08): `cammino.html` è una pagina sola per tutti
   i cammini e legge `prototipo/cammini/indice.json` e la cartella del cammino scelto
   (`cammino.html?cammino=abramo`; senza, il primo dell'indice): `cammino.json` (titoli, testi del globo
@@ -448,7 +469,7 @@ app_cammini/
 ├── playwright.config.ts      configurazione delle prove del portale
 ├── prove-portale/            prove del portale in Chrome (npm run prova-portale): portale.ts (strumenti comuni) e
 │                             apertura, racconto, epoche, scheda, legenda, accessibilita, animazioni,
-│                             telefono, dati
+│                             telefono, dati, sottocammini
 ├── backoffice/               SvelteKit 3 + Svelte 5 + node:sqlite (vedi «Backoffice» sopra)
 │   ├── db/                   connessione, migrazioni (migrazioni/001_schema_iniziale.sql), comandi
 │   │                         carica-prototipo e pubblica; prove in db.test.ts e src/lib/server/importazione.test.ts
@@ -458,7 +479,7 @@ app_cammini/
 │   ├── src/lib/server/       cammini, luoghi, cartine, importazione-svg (classificazione e generazione),
 │   │                         geometria (jsts, terre emerse), percorso, pubblicazione (anteprima, confronto, pubblica),
 │   │                         passi (percorso guidato del cammino), immagini, registro, backup
-│   ├── src/routes/           cammini, cammini/[id]/tappe/[tappa], cammini/[id]/cartine/nuova, luoghi,
+│   ├── src/routes/           cammini, cammini/padre/[padre], cammini/[id]/tappe/[tappa], cammini/[id]/cartine/nuova, luoghi,
 │   │                         cartine/[id] (+ importa, allinea, ritocca), immagini, pubblicazione, cronologia,
 │   │                         api (immagini, satellite.pmtiles, fiumi.geojson, cartine/[id]/svg)
 │   └── dati/                 cammini.db, archivio immagini, cartine/ (i file SVG) (locale, non versionato)

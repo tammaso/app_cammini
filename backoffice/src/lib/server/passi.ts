@@ -21,10 +21,12 @@ export function passiDelCammino(db: DatabaseSync, id: number, { avvisi, portale 
   const c = leggiCammino(db, id)!;
   const tappe = elencaTappe(db, id);
 
-  const mancano = [!c.globoTesto.trim() && 'il testo del globo', !c.panoramicaTesto.trim() && 'la panoramica'].filter(Boolean);
+  // sul globo un sottocammino ha la descrizione del padre, che si scrive nella sua pagina
+  const senzaPadre = c.padre !== null && !c.padre.testo.trim();
+  const mancano = [c.padre ? senzaPadre && 'la descrizione del cammino padre' : !c.globoTesto.trim() && 'il testo del globo', !c.panoramicaTesto.trim() && 'la panoramica'].filter(Boolean);
   const testi: Passo = {
-    chiave: 'testi', titolo: 'Testi', href: '#testi',
-    ...(mancano.length ? { stato: 'da-fare', testo: `Mancano ${mancano.join(' e ')}.` } : { stato: 'fatto', testo: 'Titolo, globo e panoramica.' }),
+    chiave: 'testi', titolo: 'Testi', href: senzaPadre && c.panoramicaTesto.trim() ? `/cammini/padre/${c.padre!.id}` : '#testi',
+    ...(mancano.length ? { stato: 'da-fare', testo: `Mancano ${mancano.join(' e ')}.` } : { stato: 'fatto', testo: c.padre ? 'Titolo, descrizione del padre e panoramica.' : 'Titolo, globo e panoramica.' }),
   };
 
   const tracciati = avvisi.filter((a) => /tracciato/.test(a)).length;

@@ -353,6 +353,28 @@ h1.una-riga { white-space: nowrap; }
 /* ---------- Stile del pannello: blu notte, come il cielo intorno al globo ---------- */
 .panel header { margin: calc(-1 * var(--pad-alto)) calc(-1 * var(--pad-d)) 0 calc(-1 * var(--pad-s));
   padding: var(--pad-alto) var(--pad-d) 18px var(--pad-s); background: linear-gradient(160deg, #1f4a85, #10213a); }
+/* I sottocammini (2026-12-22): «Il cammino di Mosè» in testa, la descrizione e, sotto, la tendina con «In Egitto» e «L'Esodo». È un menu
+   di collegamenti, non un <select>: con la tastiera le frecce di un <select> chiuso cambierebbero pagina da sole. */
+.percorsi { position: relative; }
+.percorsi summary { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 12px; border: 1px solid #6f8fbf; border-radius: 10px;
+  background: rgba(7, 11, 18, .35); cursor: pointer; list-style: none; }
+.percorsi summary::-webkit-details-marker { display: none; }
+.percorsi summary:hover { border-color: #ffffff; }
+.percorsi summary:focus-visible, .percorsi a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.percorsi .voce { flex: 1; min-width: 0; font-weight: 700; font-size: 17px; line-height: 1.25; }
+.percorsi svg { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; transition: transform .2s ease; }
+.percorsi[open] summary svg { transform: rotate(180deg); }
+.percorsi ul { position: absolute; z-index: 5; top: calc(100% + 6px); left: 0; right: 0; margin: 0; padding: 6px; list-style: none;
+  background: #0b1830; border: 1px solid #6f8fbf; border-radius: 10px; box-shadow: 0 12px 30px rgba(0, 0, 0, .5); }
+.percorsi a { display: block; padding: 10px 12px; border-radius: 7px; color: var(--ink); text-decoration: none; font-size: 16px; line-height: 1.3; }
+.percorsi a:hover { background: rgba(255, 255, 255, .1); }
+.percorsi a[aria-current] { background: #ffd166; color: #10213a; font-weight: 700; }
+.percorso-unico { margin: 8px 0 0; font-weight: 700; font-size: 17px; line-height: 1.25; }
+@media (prefers-reduced-motion: reduce) { .percorsi svg { transition: none; } }
+/* La pagina del cammino padre: titolo, descrizione e la tendina, da cui si sceglie. Legenda, tappe e pulsanti arrivano con
+   il sottocammino. */
+body.padre .nav, body.padre .tappe, body.padre .polbox { display: none; }
+body.padre .percorsi summary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 /* «Tappa 1 di 9» su un fondino verde, in bianco (2026-11-23) */
 .card .kicker { align-self: flex-start; padding: 4px 9px; border-radius: 4px; background: #2f8a55; color: #ffffff; line-height: 1.2; }
 .section-title { color: #ffd166; }
@@ -557,6 +579,9 @@ body.leggibile .geo-label, body.leggibile .pin .pl, body.leggibile .pin .pn, bod
       <p class="text" id="text"></p>
     </section>
 
+    <!-- solo se il cammino è diviso in sottocammini: la tendina per passare dall'uno all'altro -->
+    <div id="sottocammini" hidden></div>
+
     <div class="nav">
       <button class="btn primary" id="vedi" type="button">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20.5C5.5 13.5 10.5 9 18.5 7" stroke-dasharray="3.4 3"/><path d="M13.5 4.2L19 6.8l-2.6 5.4"/></svg>
@@ -671,6 +696,7 @@ body.leggibile .geo-label, body.leggibile .pin .pl, body.leggibile .pin .pn, bod
     <strong>Successiva</strong> e <strong>Precedente</strong>, sotto «Tappe», vai da una tappa all’altra: la carta si
     sposta sul tratto e la linea continua mostra la strada già fatta. Puoi anche scegliere una tappa dall’elenco.
     <strong>Torna al globo</strong> ricomincia da capo.</p>
+  <p id="aiuto-sottocammini" hidden>Questo cammino è diviso in più percorsi: scegli quale seguire dalla tendina sopra i pulsanti.</p>
 
   <h3>Apri la scheda di una tappa</h3>
   <p>Premi il segnaposto numerato sulla carta: si apre la scheda con il testo e le immagini. Sfoglia le immagini con
@@ -723,7 +749,7 @@ const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "
 /* ---------- Il cammino da mostrare ---------- */
 // Ogni cammino è una cartella in cammini/, nel formato di condiviso/cammino.ts: cammino.json (testi,
 // tappe, tracciati, epoche) e una cartina per ogni epoca storica. Si sceglie con l'indirizzo,
-// cammino.html?cammino=abramo; senza, si apre il primo dell'indice (cammini/indice.json).
+// cammino.html?cammino=abramo; senza, si apre il primo dell'indice (cammini/indice.json), o il suo padre.
 if (location.protocol === "file:") {
   // aperta con doppio clic il browser non può leggere né i dati né bmng.pmtiles: serve il server locale
   const avviso = document.createElement("div");
@@ -736,22 +762,62 @@ async function leggiJSON(url) {
   if (!r.ok) throw new Error(`${url} (${r.status})`);
   return r.json();
 }
-let DATI, CARTINE, CARTELLA;
+// Un cammino può essere diviso in sottocammini (2026-12-22). PADRE: il cammino di cui questo è una parte («Il cammino di
+// Mosè»), se c'è, dall'indice; PERCORSI: le sue parti, nell'ordine dell'indice. L'indirizzo può essere anche quello del
+// padre: allora DATI è un cammino vuoto con il titolo e la descrizione del padre, sul globo, e si sceglie dalla tendina.
+// Con una parte sola non c'è niente da scegliere: l'indirizzo del padre apre direttamente quella.
+let DATI, CARTINE, CARTELLA, PADRE = null, PERCORSI = [];
 try {
   const indice = await leggiJSON("cammini/indice.json");
   const richiesto = new URLSearchParams(location.search).get("cammino");
-  const id = richiesto ?? indice.cammini[0]?.id;
+  let id = richiesto ?? indice.cammini[0]?.padre ?? indice.cammini[0]?.id;
   if (!/^[a-z0-9_-]+$/.test(id ?? "")) throw new Error(`nome di cammino non valido: ${id}`);
+  const idPadre = indice.cammini.find(c => c.id === id)?.padre ?? id;
+  PADRE = indice.padri?.find(p => p.id === idPadre) ?? null;
+  if (PADRE) PERCORSI = indice.cammini.filter(c => c.padre === PADRE.id);
+  if (PERCORSI.length === 1) id = PERCORSI[0].id;
   CARTELLA = new URL(`cammini/${id}/`, location.href);
-  DATI = await leggiJSON(new URL("cammino.json", CARTELLA));
+  DATI = PADRE?.id === id
+    ? { ...PADRE, nome: PADRE.titolo, sottotitolo: null, panoramica: { testo: "" }, tappe: [], frecce: [], etichette: [], epoche: [] }
+    : await leggiJSON(new URL("cammino.json", CARTELLA));
   CARTINE = await Promise.all(DATI.epoche.map(e => leggiJSON(new URL(e.cartina, CARTELLA))));
 } catch (errore) {
   $("titolo-cammino").textContent = "Cammino non trovato";
   $("text").textContent = `Non riesco a leggere i dati del cammino: ${errore.message}.`;
   throw errore;
 }
-document.title = DATI.epoche.length ? `${DATI.nome}, allora e oggi` : DATI.nome;
-$("titolo-cammino").textContent = DATI.titolo;
+const SUL_PADRE = PADRE?.id === DATI.id;
+document.body.classList.toggle("padre", SUL_PADRE);
+document.title = PADRE && !SUL_PADRE ? `${DATI.titolo} · ${PADRE.titolo}` : DATI.epoche.length ? `${DATI.nome}, allora e oggi` : DATI.nome;
+$("titolo-cammino").textContent = PADRE?.titolo ?? DATI.titolo;
+if (PADRE) mostraPercorsi();
+// Un sottocammino ha in testa il titolo del padre; il suo sta nella tendina, tra la descrizione e i pulsanti, o sotto il
+// titolo del padre se è l'unica parte. Ogni parte
+// è un cammino con il suo indirizzo: sceglierla apre la sua pagina, dal globo, con le sue tappe, la sua legenda e le sue
+// epoche («Indietro» del browser torna a questa). Nella pagina del padre la tendina invita a scegliere.
+function mostraPercorsi() {
+  if (PERCORSI.length < 2) { $("titolo-cammino").insertAdjacentHTML("afterend", `<p class="percorso-unico">${esc(DATI.titolo)}</p>`); return; }
+  const zona = $("sottocammini");
+  zona.hidden = false;
+  $("aiuto-sottocammini").hidden = false;
+  const indirizzo = id => { const u = new URL(location.href); u.searchParams.set("cammino", id); u.hash = ""; return u.href; };
+  zona.innerHTML = `<details class="percorsi">
+    <summary${SUL_PADRE ? "" : ` aria-label="Percorso: ${esc(DATI.titolo)}. Scegline un altro"`}><span class="voce">${SUL_PADRE ? "Scegli il percorso" : esc(DATI.titolo)}</span>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
+    <ul>${PERCORSI.map(c => `<li><a href="${esc(indirizzo(c.id))}"${c.id === DATI.id ? ' aria-current="page"' : ""}>${esc(c.titolo)}</a></li>`).join("")}</ul>
+  </details>`;
+  const tendina = zona.firstElementChild;
+  // si chiude come una tendina: con Esc, con un clic fuori, uscendone con Tab, scegliendo il percorso che c'è già
+  tendina.addEventListener("keydown", e => {
+    if (e.key !== "Escape" || !tendina.open) return;
+    e.preventDefault(); tendina.open = false; tendina.querySelector("summary").focus();
+  });
+  // sul telefono l'elenco può finire sotto il bordo del pannello: aprendola si scorre fin lì
+  tendina.addEventListener("toggle", () => { if (tendina.open) tendina.querySelector("ul").scrollIntoView({ block: "nearest" }); });
+  document.addEventListener("pointerdown", e => { if (!tendina.contains(e.target)) tendina.open = false; });
+  tendina.addEventListener("focusout", e => { if (e.relatedTarget && !tendina.contains(e.relatedTarget)) tendina.open = false; });
+  tendina.querySelector("[aria-current]")?.addEventListener("click", e => { e.preventDefault(); tendina.open = false; });
+}
 $("sottotitolo-cammino").textContent = DATI.sottotitolo ?? "";
 // Il titolo su una riga sola (2026-11-23): si rimpicciolisce di un pixel alla volta finché ci sta, fino a 24 px;
 // se neanche così ci sta (un titolo lungo, caratteri molto grandi), va a capo nella sua grandezza di sempre.
@@ -783,7 +849,8 @@ const INTRO = [
   { kicker: "", title: "", where: "", ref: "", text: DATI.panoramica.testo }
 ];
 
-const TOTAL = INTRO.length + STOPS.length;
+// un cammino ancora senza tappe (in preparazione) resta sul globo: non c'è un percorso da inquadrare (2026-12-22)
+const TOTAL = STOPS.length ? INTRO.length + STOPS.length : 1;
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 // schermo piccolo: telefono, anche in orizzontale (poca altezza, dal 2026-11-23)
 const isNarrow = () => matchMedia("(max-width: 760px), (max-height: 500px)").matches;
@@ -2192,6 +2259,7 @@ function go(n) {
   if (isNarrow() && prev !== n) { const pnl = document.querySelector(".panel"); pnl.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" }); }
   $("prev").disabled = n === 0;
   $("next").disabled = n === TOTAL - 1;
+  $("vedi").disabled = TOTAL === 1;
   $("count").textContent = si >= 0 ? `${si + 1} / ${STOPS.length}` : "";
 }
 

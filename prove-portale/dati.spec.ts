@@ -21,6 +21,18 @@ test('l\'indice elenca almeno un cammino, ognuno con la sua cartella', () => {
   }
 });
 
+test('i cammini padre hanno un indirizzo loro, la descrizione e almeno un sottocammino', () => {
+  const padri = indice.padri ?? [];
+  for (const p of padri) {
+    expect(p.id).toMatch(/^[a-z0-9_-]+$/);
+    expect(indice.cammini.map((c) => c.id)).not.toContain(p.id);
+    expect(p.titolo.trim()).not.toBe('');
+    expect(p.globo.testo.trim(), `${p.titolo}: descrizione`).not.toBe('');
+    expect(indice.cammini.some((c) => c.padre === p.id), `${p.titolo}: sottocammini`).toBe(true);
+  }
+  for (const c of indice.cammini) if (c.padre) expect(padri.map((p) => p.id)).toContain(c.padre);
+});
+
 for (const voce of indice.cammini) {
   test.describe(voce.titolo, () => {
     const { cammino, cartine } = datiCammino(voce.id);

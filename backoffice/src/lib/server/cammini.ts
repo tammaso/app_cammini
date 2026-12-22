@@ -2,7 +2,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Coordinate, Etichetta } from '../../../../condiviso/cammino.ts';
 import { inTransazione } from '../../../db/connessione.ts';
-import { MAX_IMMAGINI_TAPPA, type Cammino, type CamminoInElenco, type Errori, type Stato, type Tappa, type TappaInElenco } from '../cammini.ts';
+import { MAX_IMMAGINI_TAPPA, type Cammino, type CamminoInElenco, type Errori, type Padre, type Stato, type Tappa, type TappaInElenco } from '../cammini.ts';
 import { aggiornaLuogo, creaLuogo, leggiLuogo } from './luoghi.ts';
 import { adesso, facoltativo, intero, testo, valoriDi } from './moduli.ts';
 import { registraModifica } from './registro.ts';
@@ -12,12 +12,16 @@ const opz = (valore: unknown) => (valore == null ? null : String(valore));
 
 // --- Cammini --------------------------------------------------------------------------------------
 
+const comePadre = (r: Record<string, unknown>): Padre =>
+  ({ id: Number(r.id), slug: String(r.slug), titolo: String(r.titolo), luogo: opz(r.luogo), testo: String(r.testo) });
+
 export function elencaCammini(db: DatabaseSync): CamminoInElenco[] {
+  const padri = new Map(elencaPadri(db).map((p) => [p.id, p]));
   return db.prepare(`SELECT c.*, (SELECT count(*) FROM tappe t WHERE t.cammino_id = c.id) AS tappe,
       (SELECT count(*) FROM cartine k WHERE k.cammino_id = c.id) AS cartine
     FROM cammini c ORDER BY c.ordine, c.titolo COLLATE NOCASE`).all().map((r) => ({
     id: Number(r.id), slug: String(r.slug), titolo: String(r.titolo), stato: String(r.stato) as Stato,
-    ordine: Number(r.ordine), tappe: Number(r.tappe), cartine: Number(r.cartine), modificatoIl: String(r.modificato_il),
+    ordine: Number(r.ordine), padre: padri.get(Number(r.padre_id)) ?? null, tappe: Number(r.tappe), cartine: Number(r.cartine), modificatoIl: String(r.modificato_il),
   }));
 }
 
@@ -28,9 +32,77 @@ export function leggiCammino(db: DatabaseSync, id: number): Cammino | undefined 
     id: Number(r.id), slug: String(r.slug), titolo: String(r.titolo), nome: String(r.nome), sottotitolo: opz(r.sottotitolo),
     globoLuogo: opz(r.globo_luogo), globoTesto: String(r.globo_testo), panoramicaTesto: String(r.panoramica_testo),
     etichette: json(r.etichette, []), frecce: json(r.frecce, []), ordine: Number(r.ordine),
+    padre: r.padre_id == null ? null : leggiPadre(db, Number(r.padre_id)) ?? null,
     ritornoTappaId: r.ritorno_tappa_id == null ? null : Number(r.ritorno_tappa_id),
     stato: String(r.stato) as Stato, modificatoIl: String(r.modificato_il),
   };
+}
+
+// Un cammino nuovo va in fondo: anche nella tendina dei sottocammini, che segue lo stesso ordine.
+export const prossimoOrdine = (db: DatabaseSync) => Number(db.prepare('SELECT coalesce(max(ordine) + 1, 0) AS n FROM cammini').get()!.n);
+
+// --- Cammini padre --------------------------------------------------------------------------------
+
+export const elencaPadri = (db: DatabaseSync): Padre[] =>
+  db.prepare('SELECT * FROM cammini_padre ORDER BY titolo COLLATE NOCASE').all().map(comePadre);
+
+export function leggiPadre(db: DatabaseSync, id: number): Padre | undefined {
+  const r = db.prepare('SELECT * FROM cammini_padre WHERE id = ?').get(id);
+  return r && comePadre(r);
+}
+
+// Cammini e padri si aprono con lo stesso indirizzo (cammino.html?cammino=…): non possono averne uno uguale.
+const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+const SLUG_NON_VALIDO = 'Solo lettere minuscole senza accenti, numeri e trattini: per esempio «mose» o «paolo-di-tarso».';
+const INDIRIZZO_OCCUPATO = 'Questo indirizzo è già di un altro cammino.';
+const PADRE_SPARITO = 'Questo cammino padre non c\'è più.';
+const indirizzoOccupato = (db: DatabaseSync, slug: string) =>
+  Boolean(db.prepare('SELECT 1 FROM cammini WHERE slug = ?1 UNION ALL SELECT 1 FROM cammini_padre WHERE slug = ?1').get(slug));
+
+const CAMPI_PADRE = ['slug', 'titolo', 'luogo', 'testo'] as const;
+export type CampoPadre = (typeof CAMPI_PADRE)[number];
+export type DatiPadre = Omit<Padre, 'id'>;
+
+export function validaPadre(modulo: FormData, nuovo: boolean): EsitoModulo<DatiPadre, CampoPadre> {
+  const valori = valoriDi(modulo, CAMPI_PADRE);
+  const errori: Errori<CampoPadre> = {};
+  if (nuovo && !SLUG.test(valori.slug)) errori.slug = SLUG_NON_VALIDO;
+  if (!valori.titolo) errori.titolo = 'Il titolo è obbligatorio.';
+  if (Object.keys(errori).length) return { ok: false, errori, valori };
+  return { ok: true, dati: { slug: valori.slug, titolo: valori.titolo, luogo: facoltativo(modulo, 'luogo'), testo: valori.testo } };
+}
+
+export function creaPadre(db: DatabaseSync, d: DatiPadre): { ok: true; id: number } | { ok: false; errori: Errori<CampoPadre> } {
+  if (indirizzoOccupato(db, d.slug)) return { ok: false, errori: { slug: INDIRIZZO_OCCUPATO } };
+  return { ok: true, id: inTransazione(db, () => {
+    const id = Number(db.prepare('INSERT INTO cammini_padre (slug, titolo, luogo, testo) VALUES (?, ?, ?, ?)')
+      .run(d.slug, d.titolo, d.luogo, d.testo).lastInsertRowid);
+    registraModifica(db, { azione: 'creazione', oggetto: 'cammino', titolo: d.titolo, descrizione: 'Cammino padre creato' });
+    return id;
+  }) };
+}
+
+// L'indirizzo non cambia, come per i cammini. Titolo e descrizione si vedono in ogni sottocammino: risultano tutti modificati.
+export function aggiornaPadre(db: DatabaseSync, id: number, d: DatiPadre): void {
+  inTransazione(db, () => {
+    db.prepare('UPDATE cammini_padre SET titolo = ?, luogo = ?, testo = ? WHERE id = ?').run(d.titolo, d.luogo, d.testo, id);
+    db.prepare('UPDATE cammini SET modificato_il = ? WHERE padre_id = ?').run(adesso(), id);
+    registraModifica(db, { azione: 'modifica', oggetto: 'cammino', titolo: d.titolo, descrizione: 'Titolo o descrizione del cammino padre modificati' });
+  });
+}
+
+// Si elimina solo un padre senza sottocammini: così non può sparire l'indirizzo di uno che ne ha di pubblicati.
+export function eliminaPadre(db: DatabaseSync, id: number): { ok: true } | { ok: false; messaggio: string } {
+  const padre = leggiPadre(db, id);
+  if (!padre) return { ok: true };
+  if (db.prepare('SELECT 1 FROM cammini WHERE padre_id = ?').get(id)) {
+    return { ok: false, messaggio: 'Ha ancora dei sottocammini: prima eliminali o toglili da questo cammino padre.' };
+  }
+  inTransazione(db, () => {
+    db.prepare('DELETE FROM cammini_padre WHERE id = ?').run(id);
+    registraModifica(db, { azione: 'eliminazione', oggetto: 'cammino', titolo: padre.titolo, descrizione: 'Cammino padre eliminato', datiPrecedenti: { padre } });
+  });
+  return { ok: true };
 }
 
 // Le etichette scritte a mano si scrivono una per riga: «mare; Mar Mediterraneo; 31.6, 33.7»
@@ -54,9 +126,10 @@ export function etichetteDaTesto(righe: string): { etichette: Etichetta[]; error
 }
 
 // «conferma»: l'indirizzo riscritto da chi rimette in bozza un cammino pubblicato (vedi aggiornaCammino)
-const CAMPI_CAMMINO = ['slug', 'titolo', 'nome', 'sottotitolo', 'globoLuogo', 'globoTesto', 'panoramicaTesto', 'etichette', 'ordine', 'stato', 'conferma'] as const;
+const CAMPI_CAMMINO = ['slug', 'titolo', 'nome', 'sottotitolo', 'globoLuogo', 'globoTesto', 'panoramicaTesto', 'etichette', 'ordine', 'stato', 'conferma', 'padre'] as const;
 export type CampoCammino = (typeof CAMPI_CAMMINO)[number];
-export type DatiCammino = Omit<Cammino, 'id' | 'frecce' | 'ritornoTappaId' | 'modificatoIl'>;
+// padreId: null, un cammino a sé; se manca, resta quello di prima
+export type DatiCammino = Omit<Cammino, 'id' | 'frecce' | 'padre' | 'ritornoTappaId' | 'modificatoIl'> & { padreId?: number | null };
 
 export type EsitoModulo<D, K extends string> =
   | { ok: true; dati: D }
@@ -65,9 +138,7 @@ export type EsitoModulo<D, K extends string> =
 export function validaCammino(modulo: FormData, nuovo: boolean): EsitoModulo<DatiCammino, CampoCammino> {
   const valori = valoriDi(modulo, CAMPI_CAMMINO);
   const errori: Errori<CampoCammino> = {};
-  if (nuovo && !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(valori.slug)) {
-    errori.slug = 'Solo lettere minuscole senza accenti, numeri e trattini: per esempio «mose» o «paolo-di-tarso».';
-  }
+  if (nuovo && !SLUG.test(valori.slug)) errori.slug = SLUG_NON_VALIDO;
   if (!valori.titolo) errori.titolo = 'Il titolo è obbligatorio.';
   if (!valori.nome) errori.nome = 'Il nome è obbligatorio: compare nella legenda.';
   const ordine = valori.ordine ? intero(modulo, 'ordine') : 0;
@@ -81,20 +152,26 @@ export function validaCammino(modulo: FormData, nuovo: boolean): EsitoModulo<Dat
     dati: {
       slug: valori.slug, titolo: valori.titolo, nome: valori.nome, sottotitolo: facoltativo(modulo, 'sottotitolo'),
       globoLuogo: facoltativo(modulo, 'globoLuogo'), globoTesto: valori.globoTesto, panoramicaTesto: valori.panoramicaTesto,
-      etichette, ordine: ordine ?? 0, stato,
+      etichette, ordine: ordine ?? 0, stato, padreId: intero(modulo, 'padre'), // «Fa parte di»: vuoto, un cammino a sé
     },
   };
 }
 
 export function creaCammino(db: DatabaseSync, d: DatiCammino): { ok: true; id: number } | { ok: false; errori: Errori<CampoCammino> } {
-  if (db.prepare('SELECT 1 FROM cammini WHERE slug = ?').get(d.slug)) {
-    return { ok: false, errori: { slug: 'Questo indirizzo è già di un altro cammino.' } };
-  }
-  const { lastInsertRowid } = db.prepare(`INSERT INTO cammini (slug, titolo, nome, sottotitolo, globo_luogo, globo_testo,
-      panoramica_testo, etichette, ordine, stato) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-    .run(d.slug, d.titolo, d.nome, d.sottotitolo, d.globoLuogo, d.globoTesto, d.panoramicaTesto, JSON.stringify(d.etichette), d.ordine, d.stato);
-  const id = Number(lastInsertRowid);
-  registraModifica(db, { azione: 'creazione', oggetto: 'cammino', oggettoId: id, camminoId: id, titolo: d.titolo, descrizione: 'Cammino creato' });
+  if (indirizzoOccupato(db, d.slug)) return { ok: false, errori: { slug: INDIRIZZO_OCCUPATO } };
+  if (d.padreId != null && !leggiPadre(db, d.padreId)) return { ok: false, errori: { padre: PADRE_SPARITO } };
+  const id = inTransazione(db, () => {
+    const { lastInsertRowid } = db.prepare(`INSERT INTO cammini (slug, titolo, nome, sottotitolo, globo_luogo, globo_testo,
+        panoramica_testo, etichette, ordine, stato, padre_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      .run(d.slug, d.titolo, d.nome, d.sottotitolo, d.globoLuogo, d.globoTesto, d.panoramicaTesto, JSON.stringify(d.etichette), d.ordine, d.stato,
+        d.padreId ?? null);
+    const nuovo = leggiCammino(db, Number(lastInsertRowid))!;
+    registraModifica(db, {
+      azione: 'creazione', oggetto: 'cammino', oggettoId: nuovo.id, camminoId: nuovo.id, titolo: d.titolo,
+      descrizione: nuovo.padre ? `Cammino creato, parte di «${nuovo.padre.titolo}»` : 'Cammino creato',
+    });
+    return nuovo.id;
+  });
   return { ok: true, id };
 }
 
@@ -108,13 +185,23 @@ export function aggiornaCammino(db: DatabaseSync, id: number, d: DatiCammino, co
   if (prima.stato === 'pubblicato' && d.stato === 'bozza' && conferma.trim() !== prima.slug) {
     return { ok: false, errori: { conferma: `Per rimetterlo in bozza scrivi l'indirizzo del cammino: «${prima.slug}».` } };
   }
-  db.prepare(`UPDATE cammini SET titolo = ?, nome = ?, sottotitolo = ?, globo_luogo = ?, globo_testo = ?, panoramica_testo = ?,
-      etichette = ?, ordine = ?, stato = ?, modificato_il = ? WHERE id = ?`)
-    .run(d.titolo, d.nome, d.sottotitolo, d.globoLuogo, d.globoTesto, d.panoramicaTesto, JSON.stringify(d.etichette), d.ordine,
-      d.stato, adesso(), id);
-  const descrizione = prima.stato === d.stato ? 'Testi o impostazioni del cammino modificati'
-    : d.stato === 'pubblicato' ? 'Cammino pubblicato: da ora il suo indirizzo è protetto' : 'Cammino rimesso in bozza (indirizzo confermato)';
-  registraModifica(db, { azione: 'modifica', oggetto: 'cammino', oggettoId: id, camminoId: id, titolo: d.titolo, descrizione });
+  const padreId = d.padreId === undefined ? prima.padre?.id ?? null : d.padreId;
+  if (padreId !== null && !leggiPadre(db, padreId)) return { ok: false, errori: { padre: PADRE_SPARITO } };
+  // anche l'indirizzo del padre può stare nel QR: un sottocammino pubblicato non lo lascia
+  if (prima.padre && padreId !== prima.padre.id && prima.stato === 'pubblicato' && d.stato === 'pubblicato') {
+    return { ok: false, errori: { padre: `Il cammino è pubblicato come parte di «${prima.padre.titolo}»: per toglierlo da lì, rimettilo prima in bozza.` } };
+  }
+  inTransazione(db, () => {
+    db.prepare(`UPDATE cammini SET titolo = ?, nome = ?, sottotitolo = ?, globo_luogo = ?, globo_testo = ?, panoramica_testo = ?,
+        etichette = ?, ordine = ?, stato = ?, padre_id = ?, modificato_il = ? WHERE id = ?`)
+      .run(d.titolo, d.nome, d.sottotitolo, d.globoLuogo, d.globoTesto, d.panoramicaTesto, JSON.stringify(d.etichette), d.ordine,
+        d.stato, padreId, adesso(), id);
+    const padre = leggiCammino(db, id)!.padre;
+    const frasi = [prima.stato === d.stato ? 'Testi o impostazioni del cammino modificati'
+      : d.stato === 'pubblicato' ? 'Cammino pubblicato: da ora il suo indirizzo è protetto' : 'Cammino rimesso in bozza (indirizzo confermato)'];
+    if (padre?.id !== prima.padre?.id) frasi.push(padre ? `ora fa parte di «${padre.titolo}»` : `non fa più parte di «${prima.padre!.titolo}»`);
+    registraModifica(db, { azione: 'modifica', oggetto: 'cammino', oggettoId: id, camminoId: id, titolo: d.titolo, descrizione: frasi.join('; ') });
+  });
   return { ok: true };
 }
 

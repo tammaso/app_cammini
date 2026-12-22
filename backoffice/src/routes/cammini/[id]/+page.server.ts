@@ -1,7 +1,7 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import { db } from '#lib/server/db.ts';
 import {
-  aggiornaCammino, creaCammino, elencaTappe, eliminaCammino, etichetteInTesto, impostaRitorno, leggiCammino, spostaTappa, validaCammino,
+  aggiornaCammino, creaCammino, elencaPadri, elencaTappe, eliminaCammino, etichetteInTesto, impostaRitorno, leggiCammino, prossimoOrdine, spostaTappa, validaCammino,
 } from '#lib/server/cammini.ts';
 import { elencaCartine } from '#lib/server/cartine.ts';
 import { passiDelCammino } from '#lib/server/passi.ts';
@@ -16,14 +16,22 @@ function idDaParametro(parametro: string): number | null {
   return id;
 }
 
-export const load: PageServerLoad = async ({ params }) => {
+export const load: PageServerLoad = async ({ params, url }) => {
   const id = idDaParametro(params.id);
-  if (id === null) return { cammino: null, etichette: '', tappe: [], cartine: [], avvisi: [], passi: [] };
+  const padri = elencaPadri(db);
+  if (id === null) {
+    // «+ Sottocammino» nell'elenco porta qui con il padre già scelto
+    const scelto = padri.find((p) => p.id === Number(url.searchParams.get('padre')));
+    return { cammino: null, etichette: '', tappe: [], cartine: [], avvisi: [], passi: [], padri, padreScelto: scelto?.id ?? null, ordineNuovo: prossimoOrdine(db) };
+  }
   const cammino = leggiCammino(db, id)!;
   // ciò che la pubblicazione segnalerebbe: tracciati che non partono dalla tappa precedente, testi mancanti
   const avvisi = componiCammino(db, id).avvisi;
   return {
     cammino,
+    padri,
+    padreScelto: cammino.padre?.id ?? null,
+    ordineNuovo: cammino.ordine,
     etichette: etichetteInTesto(cammino.etichette),
     tappe: elencaTappe(db, id),
     cartine: elencaCartine(db, id),

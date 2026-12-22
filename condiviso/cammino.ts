@@ -14,7 +14,18 @@ export interface Indice {
   versione: typeof VERSIONE_FORMATO;
   generatoIl?: string; // ISO 8601: quando il backoffice l'ha pubblicato
   // nell'ordine del portale; bozza: per ora il portale di prova mostra anche i cammini in bozza
-  cammini: { id: string; titolo: string; sottotitolo: string | null; bozza?: true }[];
+  // padre: l'id del cammino padre di cui questo è una parte (vedi CamminoPadre)
+  cammini: { id: string; titolo: string; sottotitolo: string | null; padre?: string; bozza?: true }[];
+  padri?: CamminoPadre[]; // solo quelli che hanno almeno un sottocammino
+}
+
+// Un cammino diviso in più percorsi: «Il cammino di Mosè», fatto di «In Egitto» e «L'Esodo». Ha la sua pagina
+// (cammino.html?cammino=<id>), con titolo, descrizione e la tendina dei sottocammini nell'ordine dell'indice; non ha una
+// cartella: tappe, cartine e legenda sono dei sottocammini. La descrizione è anche il «globo» di ogni sottocammino.
+export interface CamminoPadre {
+  id: string; // non è mai anche l'id di un cammino
+  titolo: string;
+  globo: { luogo: string | null; testo: string };
 }
 
 export interface Cammino {

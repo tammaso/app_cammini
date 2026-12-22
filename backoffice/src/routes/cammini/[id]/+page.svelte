@@ -10,7 +10,8 @@
   const valori = $derived(form?.valori ?? {
     slug: c?.slug ?? '', titolo: c?.titolo ?? '', nome: c?.nome ?? '', sottotitolo: c?.sottotitolo ?? '',
     globoLuogo: c?.globoLuogo ?? '', globoTesto: c?.globoTesto ?? '', panoramicaTesto: c?.panoramicaTesto ?? '',
-    etichette: data.etichette, ordine: c ? String(c.ordine) : '0', stato: c?.stato ?? 'bozza', conferma: '',
+    etichette: data.etichette, ordine: String(data.ordineNuovo), stato: c?.stato ?? 'bozza', conferma: '',
+    padre: String(data.padreScelto ?? ''),
   });
   const errori: Record<string, string | undefined> = $derived(form?.errori ?? {});
   const portale = $derived(c ? `http://localhost:8000/prototipo/cammino.html?cammino=${c.slug}` : '');
@@ -18,6 +19,11 @@
   // un cammino pubblicato ha l'indirizzo nel QR del libro: torna in bozza solo riscrivendo l'indirizzo
   let stato = $state('bozza');
   $effect.pre(() => { stato = valori.stato; });
+  // «Fa parte di»: un cammino padre o nessuno. Con un padre la descrizione sul globo è la sua: i testi del globo
+  // scritti qui restano salvati, ma non si mostrano
+  let padre = $state('');
+  $effect.pre(() => { padre = valori.padre ?? ''; });
+  const padreScelto = $derived(data.padri.find((p) => String(p.id) === padre));
   const pubblicato = $derived(c?.stato === 'pubblicato');
   const chiedeConferma = $derived(pubblicato && stato === 'bozza');
 
@@ -36,7 +42,7 @@
 
 <header class="intestazione-pagina">
   <div>
-    <p><a href="/cammini">← Cammini</a></p>
+    <p><a href="/cammini">← Cammini</a>{#if c?.padre} · parte di <a href="/cammini/padre/{c.padre.id}">{c.padre.titolo}</a>{/if}</p>
     <h1>{titolo}</h1>
     {#if c}
       <p>Indirizzo nel portale: <code>cammino.html?cammino={c.slug}</code>
@@ -86,8 +92,18 @@
     </div>
   {/if}
   <div class="campo">
+    <label for="padre">Fa parte di</label>
+    <span class="aiuto">Per un cammino diviso in più percorsi: «Il cammino di Mosè» è fatto di «In Egitto» e «L'Esodo». Il titolo e la
+      descrizione sono del cammino padre; tappe, legenda ed epoche di ogni percorso. Il padre si crea dall'elenco dei cammini.</span>
+    <select id="padre" name="padre" bind:value={padre} aria-invalid={errori.padre ? 'true' : undefined}>
+      <option value="">Nessuno: è un cammino a sé</option>
+      {#each data.padri as p (p.id)}<option value={String(p.id)}>{p.titolo}</option>{/each}
+    </select>
+    {#if errori.padre}<span class="errore">{errori.padre}</span>{/if}
+  </div>
+  <div class="campo">
     <label for="titolo">Titolo</label>
-    <span class="aiuto">In testa al pannello: «Il cammino di Abramo».</span>
+    <span class="aiuto">{padre ? 'La voce nella tendina, sotto la descrizione del cammino padre: «In Egitto».' : 'In testa al pannello: «Il cammino di Abramo».'}</span>
     <input id="titolo" name="titolo" value={valori.titolo} required aria-invalid={errori.titolo ? 'true' : undefined} />
     {#if errori.titolo}<span class="errore">{errori.titolo}</span>{/if}
   </div>
@@ -101,15 +117,22 @@
     <label for="sottotitolo">Sottotitolo</label>
     <input id="sottotitolo" name="sottotitolo" value={valori.sottotitolo} placeholder="Dalla Mesopotamia a Canaan · Genesi 11–25" />
   </div>
-  <div class="campo">
-    <label for="globoLuogo">Globo: dove</label>
-    <span class="aiuto">Il primo passo, con il globo che gira: una riga sopra il testo.</span>
-    <input id="globoLuogo" name="globoLuogo" value={valori.globoLuogo} placeholder="Tra Africa, Asia ed Europa" />
-  </div>
-  <div class="campo">
-    <label for="globoTesto">Globo: testo</label>
-    <textarea id="globoTesto" name="globoTesto" value={valori.globoTesto}></textarea>
-  </div>
+  {#if padreScelto}
+    <p class="aiuto">Sul globo si legge la descrizione del cammino padre: si scrive nella pagina
+      <a href="/cammini/padre/{padreScelto.id}">{padreScelto.titolo}</a>.</p>
+    <input type="hidden" name="globoLuogo" value={valori.globoLuogo} />
+    <input type="hidden" name="globoTesto" value={valori.globoTesto} />
+  {:else}
+    <div class="campo">
+      <label for="globoLuogo">Globo: dove</label>
+      <span class="aiuto">Il primo passo, con il globo che gira: una riga sopra il testo.</span>
+      <input id="globoLuogo" name="globoLuogo" value={valori.globoLuogo} placeholder="Tra Africa, Asia ed Europa" />
+    </div>
+    <div class="campo">
+      <label for="globoTesto">Globo: testo</label>
+      <textarea id="globoTesto" name="globoTesto" value={valori.globoTesto}></textarea>
+    </div>
+  {/if}
   <div class="campo">
     <label for="panoramicaTesto">Panoramica del cammino</label>
     <span class="aiuto">Il passo con tutto il percorso inquadrato e le tappe bianche, prima della prima tappa.</span>
@@ -126,6 +149,7 @@
     </div>
     <div class="campo stretto">
     <label for="ordine">Ordine nel portale</label>
+    <span class="aiuto">Dal numero più piccolo. Vale anche tra i sottocammini, nella tendina.</span>
     <input id="ordine" name="ordine" inputmode="numeric" value={valori.ordine} aria-invalid={errori.ordine ? 'true' : undefined} />
     {#if errori.ordine}<span class="errore">{errori.ordine}</span>{/if}
     </div>

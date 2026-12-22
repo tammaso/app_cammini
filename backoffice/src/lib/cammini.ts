@@ -7,12 +7,23 @@ export const CERTEZZE: Certezza[] = ['certa', 'probabile', 'ipotetica'];
 export const TIPI_LUOGO = { citta: 'Città', vetta: 'Vetta', regione: 'Regione', acque: 'Mare, lago o fiume', altro: 'Altro' } as const;
 export type TipoLuogo = keyof typeof TIPI_LUOGO;
 
+// Il cammino di cui altri sono le parti («Il cammino di Mosè»: «In Egitto» e «L'Esodo»): ha un
+// indirizzo, un titolo e la descrizione che si legge sul globo, comune a tutte le sue parti.
+export interface Padre {
+  id: number;
+  slug: string;
+  titolo: string;
+  luogo: string | null;
+  testo: string;
+}
+
 export interface CamminoInElenco {
   id: number;
   slug: string;
   titolo: string;
   stato: Stato;
   ordine: number;
+  padre: Padre | null;
   tappe: number;
   cartine: number;
   modificatoIl: string;
@@ -29,6 +40,7 @@ export interface Cammino {
   panoramicaTesto: string;
   etichette: Etichetta[];
   frecce: Freccia[];
+  padre: Padre | null; // null: un cammino a sé
   ritornoTappaId: number | null; // dopo l'ultima tappa si torna a questa (Abramo: a Bersabea)
   ordine: number;
   stato: Stato;

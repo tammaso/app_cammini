@@ -44,13 +44,16 @@ function luogoDellaTappa(nome: string, [lng, lat]: [number, number]): number {
 
 // 2. Cammini, tappe, immagini e cartine
 const indice = await leggiJSON<Indice>(join(PROTOTIPO, 'cammini', 'indice.json'));
+for (const p of indice.padri ?? []) {
+  db.prepare('INSERT INTO cammini_padre (slug, titolo, luogo, testo) VALUES (?, ?, ?, ?)').run(p.id, p.titolo, p.globo.luogo, p.globo.testo);
+}
 for (const [ordine, voce] of indice.cammini.entries()) {
   const cartella = join(PROTOTIPO, 'cammini', voce.id);
   const c = await leggiJSON<Cammino>(join(cartella, 'cammino.json'));
   const camminoId = Number(db.prepare(`INSERT INTO cammini (slug, titolo, nome, sottotitolo, globo_luogo, globo_testo, panoramica_testo,
-      etichette, frecce, ordine, stato) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'bozza')`)
+      etichette, frecce, ordine, stato, padre_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'bozza', (SELECT id FROM cammini_padre WHERE slug = ?))`)
     .run(c.id, c.titolo, c.nome, c.sottotitolo, c.globo.luogo, c.globo.testo, c.panoramica.testo, JSON.stringify(c.etichette),
-      JSON.stringify(c.frecce), ordine).lastInsertRowid);
+      JSON.stringify(c.frecce), ordine, voce.padre ?? null).lastInsertRowid);
   for (const [posizione, t] of c.tappe.entries()) {
     const tappaId = Number(db.prepare(`INSERT INTO tappe (cammino_id, posizione, nome, breve, breve_oggi, luogo_id, luogo_attuale, riferimento,
         testo, approfondimento, tracciato, secondaria) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)

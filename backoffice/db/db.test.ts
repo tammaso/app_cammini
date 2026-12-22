@@ -9,14 +9,14 @@ import { fileURLToPath } from 'node:url';
 import { apriDatabase } from './connessione.ts';
 import { applicaMigrazioni } from './migra.ts';
 import {
-  aggiornaCammino, aggiornaTappa, creaCammino, creaTappa, eliminaCammino, eliminaTappa, elencaTappe, leggiCammino, leggiTappa, salvaTappaDalModulo,
-  spostaTappa,
+  aggiornaCammino, aggiornaPadre, aggiornaTappa, creaCammino, creaPadre, creaTappa, elencaCammini, elencaTappe, eliminaCammino, eliminaPadre, eliminaTappa,
+  leggiCammino, leggiPadre, leggiTappa, salvaTappaDalModulo, spostaTappa, validaCammino, validaPadre,
 } from '../src/lib/server/cammini.ts';
 
 const CARTELLA_MIGRAZIONI = fileURLToPath(new URL('migrazioni', import.meta.url));
 import { importaCartina, proponiSpilliDellaCartina, salvaPunti } from '../src/lib/server/cartine.ts';
 import { creaLuogo, eliminaLuogo } from '../src/lib/server/luoghi.ts';
-import { componiCammino, preparaAnteprima, pubblicaAnteprima, statoAnteprima, statoPubblicazione } from '../src/lib/server/pubblicazione.ts';
+import { componiCammino, confrontaCammini, preparaAnteprima, pubblicaAnteprima, pubblicaPortale, statoAnteprima, statoPubblicazione } from '../src/lib/server/pubblicazione.ts';
 import { creaCartina, generaCartina } from '../src/lib/server/importazione-svg.ts';
 import { passiDelCammino } from '../src/lib/server/passi.ts';
 import { aggiornaMetadati, caricaImmagine } from '../src/lib/server/immagini.ts';
@@ -380,5 +380,91 @@ test('cambiare la didascalia di un\'immagine usata fa risultare il suo cammino d
     assert.deepEqual((await statoPubblicazione(db, portale)).modificatiDopo, ['Il cammino di prova']);
   } finally {
     rmSync(portale, { recursive: true, force: true });
+  }
+});
+
+test('i sottocammini: il padre ha indirizzo e descrizione, comuni alle sue parti, e si elimina solo quando non ne ha', () => {
+  const { db, camminoId } = databaseDiProva();
+  const dati = { nome: 'n', sottotitolo: null, globoLuogo: null, globoTesto: 'il mio', panoramicaTesto: 'p', etichette: [], ordine: 1, stato: 'bozza' as const };
+  const mose = { slug: 'mose', titolo: 'Il cammino di Mosè', luogo: 'Tra Africa e Asia', testo: 'Dal Nilo al Nebo.' };
+  const padre = creaPadre(db, mose);
+  assert.ok(padre.ok);
+  // un indirizzo è di un cammino o di un padre, mai di tutti e due
+  const slugDiProva = leggiCammino(db, camminoId)!.slug;
+  assert.equal(creaPadre(db, { ...mose, slug: slugDiProva }).ok, false);
+  assert.equal(creaCammino(db, { ...dati, slug: 'mose', titolo: 'X' }).ok, false);
+  const egitto = creaCammino(db, { ...dati, slug: 'mose-egitto', titolo: 'In Egitto', padreId: padre.id });
+  const esodo = creaCammino(db, { ...dati, slug: 'mose-esodo', titolo: "L'Esodo", ordine: 2, padreId: padre.id });
+  assert.ok(egitto.ok && esodo.ok);
+  assert.deepEqual(elencaCammini(db).map((c) => [c.titolo, c.padre?.slug ?? null]), [['Il cammino di prova', null], ['In Egitto', 'mose'], ["L'Esodo", 'mose']]);
+  assert.equal(creaCammino(db, { ...dati, slug: 'y', titolo: 'Y', padreId: 999 }).ok, false);
+  // sul globo c'è la descrizione del padre; quella del cammino resta da parte
+  assert.deepEqual(componiCammino(db, egitto.id).cammino.globo, { luogo: mose.luogo, testo: mose.testo });
+  assert.equal(leggiCammino(db, egitto.id)!.globoTesto, 'il mio');
+  // titolo e descrizione cambiano per tutti, e i sottocammini risultano da ripubblicare; l'indirizzo no
+  db.exec("UPDATE cammini SET modificato_il = '2026-01-01T00:00:00Z'");
+  aggiornaPadre(db, padre.id, { slug: 'altro', titolo: 'Mosè', luogo: null, testo: '' });
+  assert.deepEqual(leggiPadre(db, padre.id), { id: padre.id, slug: 'mose', titolo: 'Mosè', luogo: null, testo: '' });
+  assert.deepEqual(elencaCammini(db).map((c) => c.modificatoIl > '2026-01-01T00:00:00Z'), [false, true, true]);
+  assert.ok(componiCammino(db, esodo.id).avvisi.some((a) => a.includes('descrizione del cammino padre «Mosè»')));
+  const testi = passiDelCammino(db, esodo.id, { avvisi: [], portale: 'assente' })[0];
+  assert.deepEqual([testi.stato, testi.href], ['da-fare', `/cammini/padre/${padre.id}`]);
+  // senza dire niente del padre resta quello di prima; pubblicato non lo lascia, in bozza sì
+  const comeEsodo = { ...dati, slug: 'mose-esodo', titolo: "L'Esodo" };
+  assert.ok(aggiornaCammino(db, esodo.id, { ...comeEsodo, stato: 'pubblicato' }).ok);
+  assert.equal(leggiCammino(db, esodo.id)!.padre!.slug, 'mose');
+  assert.equal(aggiornaCammino(db, esodo.id, { ...comeEsodo, stato: 'pubblicato', padreId: null }).ok, false);
+  assert.ok(aggiornaCammino(db, esodo.id, { ...comeEsodo, padreId: null }, 'mose-esodo').ok);
+  assert.equal(leggiCammino(db, esodo.id)!.padre, null);
+  // si elimina solo senza sottocammini
+  assert.equal(eliminaPadre(db, padre.id).ok, false);
+  assert.ok(eliminaCammino(db, egitto.id).ok);
+  assert.ok(eliminaPadre(db, padre.id).ok);
+  assert.equal(leggiPadre(db, padre.id), undefined);
+  // i moduli
+  const modulo = new FormData();
+  for (const [k, v] of Object.entries({ slug: 'Mosè', titolo: '', nome: 'X', padre: '' })) modulo.set(k, v);
+  const padreSbagliato = validaPadre(modulo, true);
+  assert.ok(!padreSbagliato.ok && padreSbagliato.errori.slug && padreSbagliato.errori.titolo);
+  modulo.set('slug', 'x'); modulo.set('titolo', 'X');
+  const aSe = validaCammino(modulo, true);
+  assert.ok(aSe.ok && aSe.dati.padreId === null);
+  modulo.set('padre', '7');
+  const parte = validaCammino(modulo, true);
+  assert.ok(parte.ok && parte.dati.padreId === 7);
+});
+
+test('nell\'indice del portale ci sono i padri con le loro parti, e il confronto vede padre, descrizione e ordine', async () => {
+  const { db } = databaseDiProva();
+  const base = mkdtempSync(join(tmpdir(), 'cammini-padre-'));
+  const prima = join(base, 'prima'), dopo = join(base, 'dopo'), poi = join(base, 'poi');
+  const dati = { nome: 'n', sottotitolo: null, globoLuogo: null, globoTesto: '', panoramicaTesto: '', etichette: [], stato: 'bozza' as const };
+  try {
+    const a = creaCammino(db, { ...dati, slug: 'uno', titolo: 'In Egitto', ordine: 1 });
+    const b = creaCammino(db, { ...dati, slug: 'due', titolo: "L'Esodo", ordine: 2 });
+    const mose = { slug: 'mose', titolo: 'Mosè', luogo: null, testo: 'Dal Nilo al Nebo.' };
+    const padre = creaPadre(db, mose);
+    assert.ok(a.ok && b.ok && padre.ok);
+    await pubblicaPortale(db, { destinazione: prima, registra: false });
+    const leggi = (cartella: string) => JSON.parse(readFileSync(join(cartella, 'indice.json'), 'utf8'));
+    assert.equal(leggi(prima).padri, undefined); // un padre senza parti non va nel portale
+    aggiornaCammino(db, a.id, { ...dati, slug: 'uno', titolo: 'In Egitto', ordine: 3, padreId: padre.id });
+    aggiornaCammino(db, b.id, { ...dati, slug: 'due', titolo: "L'Esodo", ordine: 2, padreId: padre.id });
+    await pubblicaPortale(db, { destinazione: dopo, registra: false });
+    const indice = leggi(dopo);
+    assert.deepEqual(indice.cammini.map((c: { id: string; padre?: string }) => [c.id, c.padre]), [['prova', undefined], ['due', 'mose'], ['uno', 'mose']]);
+    assert.deepEqual(indice.padri, [{ id: 'mose', titolo: 'Mosè', globo: { luogo: null, testo: 'Dal Nilo al Nebo.' } }]);
+    const differenze = await confrontaCammini(dopo, prima);
+    assert.deepEqual(differenze.map((d) => [d.titolo, d.esito, d.dettagli]), [
+      ['Mosè', 'nuovo', []],
+      ['Il cammino di prova', 'uguale', []],
+      ["Mosè: L'Esodo", 'cambiato', ['ora fa parte di «Mosè»', 'ordine nel portale', 'Cammino: testo sul globo']],
+      ['Mosè: In Egitto', 'cambiato', ['ora fa parte di «Mosè»', 'ordine nel portale', 'Cammino: testo sul globo']],
+    ]);
+    aggiornaPadre(db, padre.id, { ...mose, titolo: 'Il cammino di Mosè' });
+    await pubblicaPortale(db, { destinazione: poi, registra: false });
+    assert.deepEqual((await confrontaCammini(poi, dopo)).filter((d) => d.esito !== 'uguale').map((d) => [d.slug, d.dettagli]), [['mose', ['titolo']]]);
+  } finally {
+    rmSync(base, { recursive: true, force: true });
   }
 });

@@ -14,7 +14,7 @@ import {
   VERSIONE_FORMATO, type Cammino as CamminoPubblicato, type Cartina as CartinaPubblicata, type Coordinate, type Indice,
   type ImmagineTappa, type Stile as StilePubblicato,
 } from '../../../../condiviso/cammino.ts';
-import { elencaCammini, leggiCammino } from './cammini.ts';
+import { elencaCammini, elencaPadri, leggiCammino } from './cammini.ts';
 import { CARTELLA_IMMAGINI } from './immagini.ts';
 import { jsonLeggibile } from './json.ts';
 import { registraErrore, registraModifica } from './registro.ts';
@@ -96,7 +96,10 @@ export function componiCammino(db: DatabaseSync, id: number, generatoIl = new Da
     }
     ritorno = { verso, tracciato };
   }
-  if (!c.globoTesto.trim() || !c.panoramicaTesto.trim()) avvisi.push('Mancano il testo del globo o quello della panoramica.');
+  // sul globo un sottocammino ha la descrizione del padre
+  const globo = c.padre ? { luogo: c.padre.luogo, testo: c.padre.testo } : { luogo: c.globoLuogo, testo: c.globoTesto };
+  if (!globo.testo.trim()) avvisi.push(c.padre ? `Manca la descrizione del cammino padre «${c.padre.titolo}».` : 'Manca il testo del globo.');
+  if (!c.panoramicaTesto.trim()) avvisi.push('Manca il testo della panoramica.');
 
   const cartine = db.prepare('SELECT * FROM cartine WHERE cammino_id = ? ORDER BY anno').all(id).map((k) => ({
     file: `${k.epoca}.json`,
@@ -107,7 +110,7 @@ export function componiCammino(db: DatabaseSync, id: number, generatoIl = new Da
     slug: c.slug,
     cammino: {
       versione: VERSIONE_FORMATO, generatoIl, id: c.slug, titolo: c.titolo, nome: c.nome, sottotitolo: c.sottotitolo,
-      globo: { luogo: c.globoLuogo, testo: c.globoTesto }, panoramica: { testo: c.panoramicaTesto },
+      globo, panoramica: { testo: c.panoramicaTesto },
       tappe, ...(ritorno ? { ritorno } : {}), frecce: c.frecce, etichette: c.etichette, epoche: cartine.map((k) => k.epoca),
     },
     cartine: cartine.map(({ file, dati }) => ({ file, dati })),
@@ -212,13 +215,15 @@ export async function pubblicaPortale(
     for (const voce of await readdir(destinazione, { withFileTypes: true })) {
       if (voce.isDirectory() && !cartelle.has(voce.name)) { await rm(join(destinazione, voce.name), { recursive: true }); fileRimossi++; }
     }
+    const padri = elencaPadri(db).filter((p) => elenco.some((c) => c.padre?.id === p.id));
     const indice: Indice = {
       versione: VERSIONE_FORMATO,
       generatoIl,
       cammini: elenco.map((c) => {
         const cammino = leggiCammino(db, c.id)!;
-        return { id: c.slug, titolo: c.titolo, sottotitolo: cammino.sottotitolo, ...(c.stato === 'bozza' ? { bozza: true as const } : {}) };
+        return { id: c.slug, titolo: c.titolo, sottotitolo: cammino.sottotitolo, ...(c.padre ? { padre: c.padre.slug } : {}), ...(c.stato === 'bozza' ? { bozza: true as const } : {}) };
       }),
+      ...(padri.length ? { padri: padri.map((p) => ({ id: p.slug, titolo: p.titolo, globo: { luogo: p.luogo, testo: p.testo } })) } : {}),
     };
     await writeFile(join(destinazione, 'indice.json'), jsonLeggibile(indice) + '\n');
     if (registra) {
@@ -335,7 +340,7 @@ export interface DifferenzaCammino {
 }
 
 const CAMPI_CAMMINO: Record<string, string> = {
-  titolo: 'titolo', nome: 'nome in legenda', sottotitolo: 'sottotitolo', globo: 'testi del globo', panoramica: 'panoramica',
+  titolo: 'titolo', nome: 'nome in legenda', sottotitolo: 'sottotitolo', globo: 'testo sul globo', panoramica: 'panoramica',
   ritorno: "ritorno dopo l'ultima tappa", frecce: 'frecce', etichette: 'nomi scritti a mano', epoche: 'epoche',
 };
 const CAMPI_TAPPA: Record<string, string> = {
@@ -360,12 +365,29 @@ export async function confrontaCammini(nuova: string, attuale: string): Promise<
   for (const c of indiceNuovo?.cammini ?? []) voci.set(c.id, { nuovo: c });
   for (const c of indiceAttuale?.cammini ?? []) voci.set(c.id, { ...voci.get(c.id), attuale: c });
   const esito: DifferenzaCammino[] = [];
+  // i cammini padre stanno solo nell'indice
+  const padriNuovi = new Map((indiceNuovo?.padri ?? []).map((p) => [p.id, p])), padriAttuali = new Map((indiceAttuale?.padri ?? []).map((p) => [p.id, p]));
+  for (const [slug, p] of new Map([...padriAttuali, ...padriNuovi])) {
+    const prima = padriAttuali.get(slug), nuovo = padriNuovi.get(slug);
+    const dettagli = prima && nuovo ? [!uguali(prima.titolo, nuovo.titolo) && 'titolo', !uguali(prima.globo, nuovo.globo) && 'descrizione'].filter((x) => x !== false) : [];
+    esito.push({ slug, titolo: p.titolo, esito: !prima ? 'nuovo' : !nuovo ? 'tolto' : dettagli.length ? 'cambiato' : 'uguale', dettagli });
+  }
+  const titoloPadre = (id: string) => (padriNuovi.get(id) ?? padriAttuali.get(id))?.titolo ?? id;
+  // l'ordine conta (la tendina dei sottocammini, il primo che si apre): si confronta tra i cammini che ci sono in entrambi
+  const inEntrambi = (i: Indice | null) => (i?.cammini ?? []).map((c) => c.id).filter((id) => voci.get(id)!.nuovo && voci.get(id)!.attuale);
+  const ordineNuovo = inEntrambi(indiceNuovo), ordineAttuale = inEntrambi(indiceAttuale);
   for (const [slug, { nuovo, attuale: prima }] of voci) {
-    const titolo = (nuovo ?? prima)!.titolo;
+    const voce = (nuovo ?? prima)!;
+    const titolo = voce.padre ? `${titoloPadre(voce.padre)}: ${voce.titolo}` : voce.titolo;
     if (!prima) { esito.push({ slug, titolo, esito: 'nuovo', dettagli: [] }); continue; }
     if (!nuovo) { esito.push({ slug, titolo, esito: 'tolto', dettagli: [] }); continue; }
     const dettagli: string[] = [];
     if (!!nuovo.bozza !== !!prima.bozza) dettagli.push(nuovo.bozza ? 'torna in bozza' : 'da bozza diventa pubblicato');
+    if (nuovo.padre !== prima.padre) {
+      dettagli.push(!nuovo.padre ? `non fa più parte di «${titoloPadre(prima.padre!)}»`
+        : prima.padre ? `cammino padre: da «${titoloPadre(prima.padre)}» a «${titoloPadre(nuovo.padre)}»` : `ora fa parte di «${titoloPadre(nuovo.padre)}»`);
+    }
+    if (ordineNuovo.indexOf(slug) !== ordineAttuale.indexOf(slug)) dettagli.push('ordine nel portale');
     const a = await leggiSeEsiste<CamminoPubblicato>(join(attuale, slug, 'cammino.json'));
     const b = await leggiSeEsiste<CamminoPubblicato>(join(nuova, slug, 'cammino.json'));
     if (a && b) {
