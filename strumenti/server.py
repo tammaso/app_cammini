@@ -71,6 +71,12 @@ class GestoreConRange(http.server.SimpleHTTPRequestHandler):
         pass  # niente righe di log per ogni tile
 
 
+class Server(http.server.ThreadingHTTPServer):
+    # Durante un volo la carta chiede decine di riquadri del satellite insieme: con la coda di serie (5) il server ne
+    # rifiutava più della metà («Failed to fetch», buchi nel satellite, prove del portale fallite a caso).
+    request_queue_size = 128
+
+
 if __name__ == "__main__":
     porta = int(sys.argv[1]) if len(sys.argv) > 1 else 8000
     radice = RADICE
@@ -78,4 +84,4 @@ if __name__ == "__main__":
     print(f"Prototipo:            http://localhost:{porta}/prototipo/cammino.html")
     print(f"Anteprima satellite:  http://localhost:{porta}/bmng/anteprima.html")
     print("Ctrl+C per fermare il server")
-    http.server.ThreadingHTTPServer(("", porta), gestore).serve_forever()
+    Server(("", porta), gestore).serve_forever()

@@ -87,8 +87,12 @@ Lingua di lavoro: italiano, anche per testi dell'interfaccia, commenti nel codic
   Egitto» e «L'Esodo»). Il **cammino padre** ha indirizzo, titolo, una riga «Dove» e la **descrizione** che si legge sul globo;
   tappe, legenda, epoche e panoramica sono dei sottocammini, cammini come gli altri, ognuno con il suo indirizzo.
   *Portale*: `cammino.html?cammino=mose` (adatto al QR del libro) mostra titolo, descrizione, tendina «Scegli il percorso» e globo,
-  senza legenda, tappe e pulsanti (`body.padre`: `DATI` è un cammino vuoto); scegliendo si apre la pagina del sottocammino, dal
-  globo, con lo stesso titolo e la stessa descrizione e con le sue tappe, legenda ed epoche; la tendina resta per passare
+  senza legenda, tappe e pulsanti (`body.padre`: `DATI` è un cammino vuoto); scegliendo **la pagina non si ricarica**
+  (`apriPercorso`, richiesta di Tommaso): globo, satellite, titolo e descrizione restano fermi, cambiano tappe, tracciato,
+  legenda, epoche e nomi, e l'indirizzo in alto (`history.pushState`: «Indietro», link diretti e QR funzionano). Da una tappa
+  si torna al globo. Ciò che dipende dal cammino si calcola in funzioni (`preparaTappe`, `preparaTracciati`, `preparaEpoche`,
+  `mettiEtichette`, `preparaNomi`, `mettiPin`, `elencaTappe`), chiamate all'apertura e a ogni cambio: una cosa nuova legata al
+  cammino va messa lì, e tolta in `apriPercorso`. La tendina resta per passare
   all'altro, sempre tra il testo e i pulsanti (`mostraPercorsi`). È un menu di collegamenti (`<details>`), non un `<select>`: con la tastiera le frecce di un
   `<select>` chiuso cambierebbero pagina da sole. **Con un figlio solo la
   tendina non c'è** (richiesta di Tommaso): l'indirizzo del padre apre direttamente quel sottocammino, con il suo titolo sotto
@@ -555,6 +559,8 @@ carta e quelli con Alt, Ctrl o Cmd); (2) sul telefono le inquadrature lasciavano
 aperte (`margineSotto`), la colonna dei segnaposto di Canaan si centrava anche sulle tappe fuori dallo schermo e usciva
 dalla carta (ora resta dentro, sopra le attribuzioni, se qualcuna delle sue tappe si vede) e il fumetto, che indicava il
 luogo vero, copriva il segnaposto in colonna di Mamre (ora indica il segnaposto dov'è disegnato: `spostaFumetto`).
+Dal 2026-12-22 il fumetto non prende più il fuoco quando compare (`focusAfterOpen: false`: richiudeva la tendina dei percorsi)
+e `strumenti/server.py` accetta 128 richieste in coda (con le 5 di serie rifiutava riquadri del satellite: «Failed to fetch»).
 Il fumetto può ancora coprire gli altri segnaposto della colonna (tappe 7, 8 e 9): si chiude con la ×.
 
 Aprendo `cammino.html` con doppio clic il satellite non si carica (il browser non legge .pmtiles

@@ -2,20 +2,22 @@
 // descrizione e la tendina per scegliere; il sottocammino porta tappe, legenda ed epoche. I cammini di oggi possono non
 // averne: si cambia l'indice che arriva alla pagina e le due parti sono il primo cammino pubblicato, con un altro nome.
 import type { Page } from '@playwright/test';
-import type { Indice } from '../condiviso/cammino.ts';
-import { datiCammino, expect, indice, test } from './portale.ts';
+import type { Cammino, Indice } from '../condiviso/cammino.ts';
+import { agganciaLaCarta, datiCammino, expect, indice, test } from './portale.ts';
 
 const PADRE = { id: 'mose-prova', titolo: 'Il cammino di Mosè', globo: { luogo: 'Tra Africa e Asia', testo: 'Dal Nilo al monte Nebo.' } };
 const PARTI = ['In Egitto', "L'Esodo"];
 const vero = indice.cammini[0];
-// la prima parte è il cammino vero, le altre rispondono con i suoi file
-async function dividi(page: Page, parti = PARTI) {
+// la prima parte è il cammino vero, le altre rispondono con i suoi file (o con quelli cambiati da cambiaAltre)
+async function dividi(page: Page, parti = PARTI, cambiaAltre?: (c: Cammino) => void) {
   const cammini = parti.map((titolo, i) => ({ id: i ? `parte-${i + 1}` : vero.id, titolo, sottotitolo: null, padre: PADRE.id }));
   const altro = { id: 'altro', titolo: 'Il cammino di Paolo', sottotitolo: null };
   await page.route('**/cammini/indice.json', (r) => r.fulfill({ json: { ...indice, cammini: [...cammini, altro], padri: [PADRE] } satisfies Indice }));
   const { cammino, cartine } = datiCammino(vero.id);
   for (const c of cammini) {
-    await page.route(`**/cammini/${c.id}/cammino.json`, (r) => r.fulfill({ json: { ...cammino, id: c.id, titolo: c.titolo, globo: PADRE.globo } }));
+    const dati = structuredClone({ ...cammino, id: c.id, titolo: c.titolo, globo: PADRE.globo });
+    if (c.id !== vero.id) cambiaAltre?.(dati);
+    await page.route(`**/cammini/${c.id}/cammino.json`, (r) => r.fulfill({ json: dati }));
     for (const e of cammino.epoche) await page.route(`**/cammini/${c.id}/${e.cartina}`, (r) => r.fulfill({ json: cartine[e.id] }));
   }
 }
@@ -96,6 +98,144 @@ test('la tendina porta da un sottocammino all\'altro', async ({ portale, page })
   await page.goBack();
   await expect(tendina).toHaveText(PARTI[0]);
   await portale.attendi();
+});
+
+// Il secondo percorso è diverso in tutto: tre tappe con un altro nome, un'altra epoca, un'altra etichetta, senza frecce.
+// Passando dall'uno all'altro non deve restare niente di quello di prima.
+const DIVERSO = (c: Cammino) => {
+  c.nome = 'Percorso di prova';
+  c.tappe = c.tappe.slice(-3).map((t, i) => ({ ...t, nome: `Prova ${i + 1}`, breve: `Prova ${i + 1}`, breveOggi: undefined }));
+  delete c.ritorno;
+  c.epoche = c.epoche.slice(0, 1).map((e) => ({ ...e, id: 'prova', pulsante: '1250 a.C.', anno: -1250 }));
+  c.etichette = [{ tipo: 'regione', testo: 'Regione di prova', coordinate: [30, 25] }];
+  c.frecce = [];
+};
+const segna = (page: Page) => page.evaluate(() => { (window as any).__stessaPagina = true; });
+const stessaPagina = (page: Page) => page.evaluate(() => (window as any).__stessaPagina === true);
+const centro = (page: Page) => page.evaluate(() => { const m = (window as any).__mappa, c = m.getCenter(); return [c.lng, c.lat, m.getZoom()]; });
+// ciò che sulla pagina e sulla carta appartiene a un percorso
+const tracce = (page: Page) => page.evaluate(() => {
+  const m = (window as any).__mappa, s = m.getStyle(), testi = (q: string) => [...document.querySelectorAll(q)].map((e) => e.textContent);
+  return {
+    tappe: testi('#stops button span:nth-child(2)'), segnaposto: testi('.pin .pl'), epoche: testi('.polbox .seg button'), legenda: testi('#leg .testo'),
+    etichette: testi('.maplibregl-marker.geo-label'), livelli: s.layers.map((l: any) => l.id), sorgenti: Object.keys(s.sources).sort(),
+    tratti: s.sources.route.data.features.length, frecce: s.sources.frecce.data.features.length, stati: JSON.stringify(m.getPaintProperty('stati-fill', 'fill-color'))
+  };
+});
+
+test('cambiando percorso la pagina non si ricarica, il globo resta fermo e non resta niente del percorso di prima', async ({ portale, page }) => {
+  await dividi(page, PARTI, DIVERSO);
+  await portale.apri({ indirizzo: PADRE.id });
+  const { cammino } = portale.dati;
+  const tendina = page.locator('.percorsi summary'), voci = page.locator('.percorsi li a');
+  const scegli = async (i: number) => { await tendina.click(); await voci.nth(i).click(); await expect(tendina).toHaveText(PARTI[i]); await portale.attendi(); };
+  await segna(page);
+  const vuoto = await tracce(page), globo = await centro(page);
+
+  await scegli(0);
+  const primo = await tracce(page);
+  expect(primo.tappe).toEqual(cammino.tappe.map((t) => t.nome));
+  expect(primo.tratti).toBeGreaterThanOrEqual(cammino.tappe.length - 1);
+  expect(await centro(page)).toEqual(globo);
+  await expect(tendina).toBeFocused();
+  await expect(voci.first()).toBeHidden();
+
+  await scegli(1);
+  const secondo = await tracce(page);
+  expect(await centro(page)).toEqual(globo);
+  expect(secondo.tappe).toEqual(['Prova 1', 'Prova 2', 'Prova 3']);
+  expect(secondo.segnaposto).toEqual(['Prova 1', 'Prova 2', 'Prova 3']);
+  expect(secondo.epoche).toEqual(['1250 a.C.', 'Oggi']);
+  expect(secondo.legenda[0]).toBe('Percorso di prova');
+  expect(secondo.etichette).toEqual(['Regione di prova']);
+  expect([secondo.tratti, secondo.frecce]).toEqual([2, 0]);
+  expect(secondo.livelli.filter((l) => l.startsWith('cartina-')).every((l) => l.startsWith('cartina-prova'))).toBe(true);
+  expect(secondo.sorgenti.filter((l) => l.startsWith('cartina-'))).toEqual(['cartina-prova', 'cartina-prova-alone']);
+
+  // il percorso funziona per intero: panoramica, epoca storica, una tappa con il fumetto e la scheda
+  await portale.vediCammino();
+  await portale.epoca('1250 a.C.');
+  await expect.poll(async () => (await portale.nomiVisibili()).some((n) => n.classi.includes('antico'))).toBe(true);
+  await portale.successiva();
+  await expect(page.locator('#kicker')).toHaveText('Tappa 1 di 3');
+  await expect(portale.fumetto).toContainText('Prova 1');
+
+  // da una tappa all'altro percorso: si torna al globo, senza fumetto, con le tappe da percorrere
+  await scegli(0);
+  await expect(portale.fumetto).toHaveCount(0);
+  await expect(page.locator('#text')).toHaveText(PADRE.globo.testo);
+  await expect(page.locator('#map')).toHaveClass(/hide-pins/);
+  await expect(page.locator('.pin.visited, .pin.current')).toHaveCount(0);
+  expect(await tracce(page)).toEqual(primo); // identico alla prima volta: niente doppioni
+
+  // «Indietro» ripercorre le scelte fino alla pagina del padre, «Avanti» ritorna; sempre la stessa pagina
+  await page.goBack();
+  await expect(tendina).toHaveText(PARTI[1]);
+  expect(await tracce(page)).toEqual(secondo);
+  await page.goBack();
+  await expect(tendina).toHaveText(PARTI[0]);
+  await page.goBack();
+  await expect(tendina).toHaveText('Scegli il percorso');
+  await expect(page).toHaveTitle(PADRE.titolo);
+  for (const parte of ['.nav', '.tappe', '#polbox']) await expect(page.locator(parte)).toBeHidden();
+  expect(await tracce(page)).toEqual(vuoto);
+  await page.goForward();
+  await expect(tendina).toHaveText(PARTI[0]);
+  expect(await stessaPagina(page)).toBe(true);
+
+  // l'indirizzo del percorso scelto vale anche ricaricando
+  await page.reload();
+  await expect(tendina).toHaveText(PARTI[0]);
+  await expect(page.locator('#stops button')).toHaveCount(cammino.tappe.length);
+});
+
+test.describe('con le animazioni', () => {
+  test.use({ contextOptions: { reducedMotion: 'no-preference' } });
+  // il fumetto compare 2,3 secondi dopo il clic, alla fine del volo: non deve prendere il fuoco e chiudere la tendina
+  test('la tendina aperta mentre arriva il fumetto della tappa resta aperta', async ({ portale, page }) => {
+    await dividi(page);
+    // non portale.apri: aspetta una carta ferma, e con le animazioni il globo gira sempre
+    await page.addInitScript(agganciaLaCarta);
+    await page.goto(`cammino.html?cammino=${vero.id}`);
+    await page.waitForFunction(() => (window as any).__mappa?.loaded());
+    await page.locator('#stops button').first().click();
+    await page.locator('.percorsi summary').click();
+    await expect(page.locator('.percorsi li a').first()).toBeVisible();
+    await expect(portale.fumetto).toHaveCount(0); // non ancora
+    await expect(portale.fumetto).toBeVisible();
+    await expect(page.locator('.percorsi summary')).toBeFocused();
+    await expect(page.locator('.percorsi li a').first()).toBeVisible();
+  });
+});
+
+test('scegliendo in fretta due percorsi vale l\'ultimo, anche se il primo arriva dopo', async ({ portale, page }) => {
+  await dividi(page, PARTI, DIVERSO);
+  await portale.apri({ indirizzo: PADRE.id });
+  // i dati del secondo percorso arrivano in ritardo
+  let libera = () => {};
+  const attesa = new Promise<void>((r) => { libera = r; });
+  await page.route('**/cammini/parte-2/cammino.json', async (r) => { await attesa; await r.fallback(); });
+  const tendina = page.locator('.percorsi summary'), voci = page.locator('.percorsi li a');
+  await tendina.click(); await voci.nth(1).click();
+  await tendina.click(); await voci.nth(0).click();
+  await expect(tendina).toHaveText(PARTI[0]);
+  const arrivato = page.waitForResponse('**/cammini/parte-2/cammino.json');
+  libera();
+  await arrivato;
+  await portale.attendi();
+  await expect(tendina).toHaveText(PARTI[0]);
+  await expect(page.locator('#stops button')).toHaveCount(portale.dati.cammino.tappe.length);
+  await expect(page).toHaveURL(new RegExp(`\\?cammino=${vero.id}$`));
+});
+
+test('se un percorso non si legge, la pagina lo dice', async ({ portale, page }) => {
+  await dividi(page);
+  await portale.apri({ indirizzo: PADRE.id });
+  await page.route('**/cammini/parte-2/cammino.json', (r) => r.fulfill({ status: 404, body: '' }));
+  await page.locator('.percorsi summary').click();
+  await page.locator('.percorsi li a').nth(1).click();
+  await expect(page.locator('#titolo-cammino')).toHaveText('Cammino non trovato');
+  portale.errori.length = 0; // errori voluti da questa prova
 });
 
 test('con una parte sola non c\'è la tendina: l\'indirizzo del padre apre direttamente quella', async ({ portale, page }) => {

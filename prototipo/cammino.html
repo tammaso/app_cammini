@@ -766,35 +766,57 @@ async function leggiJSON(url) {
 // Mosè»), se c'è, dall'indice; PERCORSI: le sue parti, nell'ordine dell'indice. L'indirizzo può essere anche quello del
 // padre: allora DATI è un cammino vuoto con il titolo e la descrizione del padre, sul globo, e si sceglie dalla tendina.
 // Con una parte sola non c'è niente da scegliere: l'indirizzo del padre apre direttamente quella.
-let DATI, CARTINE, CARTELLA, PADRE = null, PERCORSI = [];
+let INDICE, DATI, CARTINE, CARTELLA, PADRE = null, PERCORSI = [];
+// il cammino chiesto dall'indirizzo della pagina
+function idRichiesto() {
+  const id = new URLSearchParams(location.search).get("cammino") ?? INDICE.cammini[0]?.padre ?? INDICE.cammini[0]?.id;
+  return PERCORSI.length === 1 && id === PADRE.id ? PERCORSI[0].id : id;
+}
+// i file di un cammino, letti una volta sola: tornando a un percorso già visto non si aspetta
+const letti = new Map();
+function leggiCammino(id) {
+  if (!letti.has(id)) letti.set(id, (async () => {
+    const cartella = new URL(`cammini/${id}/`, location.href);
+    const dati = PADRE?.id === id
+      ? { ...PADRE, nome: PADRE.titolo, sottotitolo: null, panoramica: { testo: "" }, tappe: [], frecce: [], etichette: [], epoche: [] }
+      : await leggiJSON(new URL("cammino.json", cartella));
+    return { cartella, dati, cartine: await Promise.all(dati.epoche.map(e => leggiJSON(new URL(e.cartina, cartella)))) };
+  })());
+  return letti.get(id);
+}
 try {
-  const indice = await leggiJSON("cammini/indice.json");
-  const richiesto = new URLSearchParams(location.search).get("cammino");
-  let id = richiesto ?? indice.cammini[0]?.padre ?? indice.cammini[0]?.id;
+  INDICE = await leggiJSON("cammini/indice.json");
+  const id = idRichiesto();
   if (!/^[a-z0-9_-]+$/.test(id ?? "")) throw new Error(`nome di cammino non valido: ${id}`);
-  const idPadre = indice.cammini.find(c => c.id === id)?.padre ?? id;
-  PADRE = indice.padri?.find(p => p.id === idPadre) ?? null;
-  if (PADRE) PERCORSI = indice.cammini.filter(c => c.padre === PADRE.id);
-  if (PERCORSI.length === 1) id = PERCORSI[0].id;
-  CARTELLA = new URL(`cammini/${id}/`, location.href);
-  DATI = PADRE?.id === id
-    ? { ...PADRE, nome: PADRE.titolo, sottotitolo: null, panoramica: { testo: "" }, tappe: [], frecce: [], etichette: [], epoche: [] }
-    : await leggiJSON(new URL("cammino.json", CARTELLA));
-  CARTINE = await Promise.all(DATI.epoche.map(e => leggiJSON(new URL(e.cartina, CARTELLA))));
+  const idPadre = INDICE.cammini.find(c => c.id === id)?.padre ?? id;
+  PADRE = INDICE.padri?.find(p => p.id === idPadre) ?? null;
+  if (PADRE) PERCORSI = INDICE.cammini.filter(c => c.padre === PADRE.id);
+  ({ dati: DATI, cartine: CARTINE, cartella: CARTELLA } = await leggiCammino(idRichiesto()));
 } catch (errore) {
   $("titolo-cammino").textContent = "Cammino non trovato";
   $("text").textContent = `Non riesco a leggere i dati del cammino: ${errore.message}.`;
   throw errore;
 }
-const SUL_PADRE = PADRE?.id === DATI.id;
-document.body.classList.toggle("padre", SUL_PADRE);
-document.title = PADRE && !SUL_PADRE ? `${DATI.titolo} · ${PADRE.titolo}` : DATI.epoche.length ? `${DATI.nome}, allora e oggi` : DATI.nome;
 $("titolo-cammino").textContent = PADRE?.titolo ?? DATI.titolo;
 if (PADRE) mostraPercorsi();
+intestazione();
+// ciò che nel pannello cambia con il percorso, oltre alle tappe: titolo della finestra, sottotitolo, voce della tendina
+function intestazione() {
+  const sulPadre = PADRE?.id === DATI.id;
+  document.body.classList.toggle("padre", sulPadre);
+  document.title = PADRE && !sulPadre ? `${DATI.titolo} · ${PADRE.titolo}` : DATI.epoche.length ? `${DATI.nome}, allora e oggi` : DATI.nome;
+  $("sottotitolo-cammino").textContent = DATI.sottotitolo ?? "";
+  const tendina = document.querySelector(".percorsi");
+  if (!tendina) return;
+  tendina.querySelector(".voce").textContent = sulPadre ? "Scegli il percorso" : DATI.titolo;
+  const testata = tendina.querySelector("summary");
+  if (sulPadre) testata.removeAttribute("aria-label"); else testata.setAttribute("aria-label", `Percorso: ${DATI.titolo}. Scegline un altro`);
+  tendina.querySelectorAll("li a").forEach((a, i) => { if (PERCORSI[i].id === DATI.id) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
+}
 // Un sottocammino ha in testa il titolo del padre; il suo sta nella tendina, tra la descrizione e i pulsanti, o sotto il
-// titolo del padre se è l'unica parte. Ogni parte
-// è un cammino con il suo indirizzo: sceglierla apre la sua pagina, dal globo, con le sue tappe, la sua legenda e le sue
-// epoche («Indietro» del browser torna a questa). Nella pagina del padre la tendina invita a scegliere.
+// titolo del padre se è l'unica parte. Ogni parte è un cammino con il suo indirizzo, ma sceglierla non ricarica la pagina
+// (2026-12-22): globo, titolo e descrizione restano, cambiano tappe, legenda ed epoche (vedi apriPercorso). Le voci sono
+// collegamenti veri: si possono aprire in un'altra scheda del browser. Nella pagina del padre la tendina invita a scegliere.
 function mostraPercorsi() {
   if (PERCORSI.length < 2) { $("titolo-cammino").insertAdjacentHTML("afterend", `<p class="percorso-unico">${esc(DATI.titolo)}</p>`); return; }
   const zona = $("sottocammini");
@@ -802,9 +824,9 @@ function mostraPercorsi() {
   $("aiuto-sottocammini").hidden = false;
   const indirizzo = id => { const u = new URL(location.href); u.searchParams.set("cammino", id); u.hash = ""; return u.href; };
   zona.innerHTML = `<details class="percorsi">
-    <summary${SUL_PADRE ? "" : ` aria-label="Percorso: ${esc(DATI.titolo)}. Scegline un altro"`}><span class="voce">${SUL_PADRE ? "Scegli il percorso" : esc(DATI.titolo)}</span>
+    <summary><span class="voce"></span>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
-    <ul>${PERCORSI.map(c => `<li><a href="${esc(indirizzo(c.id))}"${c.id === DATI.id ? ' aria-current="page"' : ""}>${esc(c.titolo)}</a></li>`).join("")}</ul>
+    <ul>${PERCORSI.map(c => `<li><a href="${esc(indirizzo(c.id))}">${esc(c.titolo)}</a></li>`).join("")}</ul>
   </details>`;
   const tendina = zona.firstElementChild;
   // si chiude come una tendina: con Esc, con un clic fuori, uscendone con Tab, scegliendo il percorso che c'è già
@@ -816,9 +838,14 @@ function mostraPercorsi() {
   tendina.addEventListener("toggle", () => { if (tendina.open) tendina.querySelector("ul").scrollIntoView({ block: "nearest" }); });
   document.addEventListener("pointerdown", e => { if (!tendina.contains(e.target)) tendina.open = false; });
   tendina.addEventListener("focusout", e => { if (e.relatedTarget && !tendina.contains(e.relatedTarget)) tendina.open = false; });
-  tendina.querySelector("[aria-current]")?.addEventListener("click", e => { e.preventDefault(); tendina.open = false; });
+  tendina.querySelectorAll("li a").forEach((a, i) => a.addEventListener("click", e => {
+    if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return; // in un'altra scheda o finestra: ci pensa il browser
+    e.preventDefault();
+    tendina.open = false; tendina.querySelector("summary").focus({ preventScroll: true });
+    if (PERCORSI[i].id !== idRichiesto()) history.pushState(null, "", a.href);
+    apriPercorso(PERCORSI[i].id);
+  }));
 }
-$("sottotitolo-cammino").textContent = DATI.sottotitolo ?? "";
 // Il titolo su una riga sola (2026-11-23): si rimpicciolisce di un pixel alla volta finché ci sta, fino a 24 px;
 // se neanche così ci sta (un titolo lungo, caratteri molto grandi), va a capo nella sua grandezza di sempre.
 // Si rimisura quando cambia la larghezza del pannello, quando arrivano i caratteri e con le preferenze.
@@ -835,22 +862,26 @@ document.fonts.ready.then(adattaTitolo);
 
 // Le tappe, con i nomi che usa il resto della pagina. Il tracciato va dalla tappa precedente a
 // questa; se manca, è una linea dritta.
-const STOPS = DATI.tappe.map((t, i) => ({
-  // short: accanto al pin nelle epoche storiche; shortOggi: in «Oggi», il nome moderno del luogo (Harran, Nablus)
-  name: t.nome, short: t.breve, shortOggi: t.breveOggi ?? t.breve, at: t.coordinate, where: t.luogoAttuale ?? "", ref: t.riferimento ?? "",
-  text: t.testo, approfondimento: t.approfondimento, secondaria: !!t.secondaria,
-  immagini: (t.immagini ?? []).map(i => ({ ...i, src: new URL(i.src, CARTELLA).href, miniatura: new URL(i.miniatura ?? i.src, CARTELLA).href })),
-  path: i === 0 ? null : t.tracciato?.length ? t.tracciato : [DATI.tappe[i - 1].coordinate, t.coordinate]
-}));
-// I passi prima delle tappe: il globo (sempre su "Oggi") e la panoramica del cammino.
-// La panoramica non cambia l'epoca: la sceglie chi guarda con i pulsanti sulla mappa.
-const INTRO = [
-  { kicker: "", title: "", pol: "oggi", where: DATI.globo.luogo ?? "", ref: "", text: DATI.globo.testo },
-  { kicker: "", title: "", where: "", ref: "", text: DATI.panoramica.testo }
-];
+let STOPS, INTRO, TOTAL;
+function preparaTappe() {
+  STOPS = DATI.tappe.map((t, i) => ({
+    // short: accanto al pin nelle epoche storiche; shortOggi: in «Oggi», il nome moderno del luogo (Harran, Nablus)
+    name: t.nome, short: t.breve, shortOggi: t.breveOggi ?? t.breve, at: t.coordinate, where: t.luogoAttuale ?? "", ref: t.riferimento ?? "",
+    text: t.testo, approfondimento: t.approfondimento, secondaria: !!t.secondaria,
+    immagini: (t.immagini ?? []).map(i => ({ ...i, src: new URL(i.src, CARTELLA).href, miniatura: new URL(i.miniatura ?? i.src, CARTELLA).href })),
+    path: i === 0 ? null : t.tracciato?.length ? t.tracciato : [DATI.tappe[i - 1].coordinate, t.coordinate]
+  }));
+  // I passi prima delle tappe: il globo (sempre su "Oggi") e la panoramica del cammino.
+  // La panoramica non cambia l'epoca: la sceglie chi guarda con i pulsanti sulla mappa.
+  INTRO = [
+    { kicker: "", title: "", pol: "oggi", where: DATI.globo.luogo ?? "", ref: "", text: DATI.globo.testo },
+    { kicker: "", title: "", where: "", ref: "", text: DATI.panoramica.testo }
+  ];
 
-// un cammino ancora senza tappe (in preparazione) resta sul globo: non c'è un percorso da inquadrare (2026-12-22)
-const TOTAL = STOPS.length ? INTRO.length + STOPS.length : 1;
+  // un cammino ancora senza tappe (in preparazione) resta sul globo: non c'è un percorso da inquadrare (2026-12-22)
+  TOTAL = STOPS.length ? INTRO.length + STOPS.length : 1;
+}
+preparaTappe();
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 // schermo piccolo: telefono, anche in orizzontale (poca altezza, dal 2026-11-23)
 const isNarrow = () => matchMedia("(max-width: 760px), (max-height: 500px)").matches;
@@ -875,14 +906,18 @@ function partial(path, t) {
 const fc = feats => ({ type: "FeatureCollection", features: feats });
 // Il ritorno dopo l'ultima tappa (Abramo: da Mòria a Bersabea) si disegna con l'ultima tappa: compare
 // percorso quando la si raggiunge, alla fine del suo tratto.
-const RITORNO = DATI.ritorno && DATI.tappe[DATI.ritorno.verso] && STOPS.length > 1
-  ? (DATI.ritorno.tracciato?.length ? DATI.ritorno.tracciato : [STOPS.at(-1).at, DATI.tappe[DATI.ritorno.verso].coordinate])
-  : null;
-const routeFeatures = [
-  ...STOPS.map((s, i) => s.path ? { type: "Feature", properties: { i }, geometry: { type: "LineString", coordinates: s.path } } : null),
-  RITORNO && { type: "Feature", properties: { i: STOPS.length - 1, ritorno: true }, geometry: { type: "LineString", coordinates: RITORNO } }
-].filter(Boolean);
-const frecceFeatures = DATI.frecce.map(f => ({ type: "Feature", properties: { rotazione: f.rotazione }, geometry: { type: "Point", coordinates: f.coordinate } }));
+let RITORNO, routeFeatures, frecceFeatures;
+function preparaTracciati() {
+  RITORNO = DATI.ritorno && DATI.tappe[DATI.ritorno.verso] && STOPS.length > 1
+    ? (DATI.ritorno.tracciato?.length ? DATI.ritorno.tracciato : [STOPS.at(-1).at, DATI.tappe[DATI.ritorno.verso].coordinate])
+    : null;
+  routeFeatures = [
+    ...STOPS.map((s, i) => s.path ? { type: "Feature", properties: { i }, geometry: { type: "LineString", coordinates: s.path } } : null),
+    RITORNO && { type: "Feature", properties: { i: STOPS.length - 1, ritorno: true }, geometry: { type: "LineString", coordinates: RITORNO } }
+  ].filter(Boolean);
+  frecceFeatures = DATI.frecce.map(f => ({ type: "Feature", properties: { rotazione: f.rotazione }, geometry: { type: "Point", coordinates: f.coordinate } }));
+}
+preparaTracciati();
 
 /* ---------- Le cartine storiche: livelli dai loro stili ---------- */
 // Ogni cartina porta i suoi stili (colori, contorni, tratteggi) e gli elementi disegnati, ognuno con il
@@ -907,7 +942,14 @@ function livelliCartina(epoca, cartina) {
   ];
 }
 // le epoche storiche in ordine di anno, ciascuna con la sua cartina
-const STORICHE = DATI.epoche.map((e, k) => ({ ...e, cartina: CARTINE[k], livelli: livelliCartina(e, CARTINE[k]) })).sort((a, b) => a.anno - b.anno);
+const epocheStoriche = () => DATI.epoche.map((e, k) => ({ ...e, cartina: CARTINE[k], livelli: livelliCartina(e, CARTINE[k]) })).sort((a, b) => a.anno - b.anno);
+let STORICHE = epocheStoriche();
+// per ogni cartina storica, gli elementi disegnati e l'alone: veli sovrapposti, con un buco sempre
+// più largo intorno ai dati della cartina, che scuriscono il mondo dove la cartina non dice nulla
+const sorgentiStoriche = () => STORICHE.flatMap(e => [
+  [`cartina-${e.id}`, { type: "geojson", data: e.cartina.elementi }],
+  [`cartina-${e.id}-alone`, { type: "geojson", data: e.cartina.alone }]
+]);
 
 /* ---------- Stile della mappa (tutto incorporato, nessuna risorsa esterna) ---------- */
 const SEA = "#0b1d3a";
@@ -931,12 +973,7 @@ const style = {
     // il cammino, tappa per tappa, e le sue frecce (dal file del cammino)
     route: { type: "geojson", data: fc(routeFeatures) },
     frecce: { type: "geojson", data: fc(frecceFeatures) },
-    // per ogni cartina storica, gli elementi disegnati e l'alone: veli sovrapposti, con un buco sempre
-    // più largo intorno ai dati della cartina, che scuriscono il mondo dove la cartina non dice nulla
-    ...Object.fromEntries(STORICHE.flatMap(e => [
-      [`cartina-${e.id}`, { type: "geojson", data: e.cartina.elementi }],
-      [`cartina-${e.id}-alone`, { type: "geojson", data: e.cartina.alone }]
-    ])),
+    ...Object.fromEntries(sorgentiStoriche()),
     // satellite mondiale NASA, letto da bmng/bmng.pmtiles (generato con bmng/genera_tile_bmng.py)
     bmng: { type: "raster", url: "pmtiles://" + new URL("../bmng/bmng.pmtiles", location.href).href, tileSize: 512,
       attribution: "Immagini: NASA Earth Observatory, Blue Marble Next Generation" },
@@ -1035,34 +1072,39 @@ map.once("load", () => {
 // I livelli della carta e i gruppi di nomi elencati qui compaiono solo nella loro epoca; tutto il
 // resto compare sempre. "legenda" elenca le voci: [simbolo, testo], dove il simbolo è il nome di uno
 // dei SIMBOLI o uno stile della cartina; "cartinaMuta" aggiunge l'interruttore che toglie i nomi.
-const EPOCHE = {};
-for (const e of STORICHE) EPOCHE[e.id] = {
-  pulsante: e.pulsante, storica: true,
-  livelli: e.livelli.map(l => l.id),
-  nomi: [`cartina:${e.id}`],
-  // i simboli (come «Altre città dell'epoca») sempre in fondo, dopo aree e linee
-  legenda: [["cammino", DATI.nome], ...e.cartina.stili.filter(s => s.legenda).sort((a, b) => (a.tipo === "punto") - (b.tipo === "punto")).map(s => [s, s.legenda])],
-  cartinaMuta: false
-};
-EPOCHE.oggi = {
-  pulsante: "Oggi", storica: false,
-  livelli: ["stati-fill", "borders-band", "borders", "borders-contested"],
-  nomi: ["moderni"],
-  legenda: [["cammino", DATI.nome], ["stati", "Stati toccati dal cammino"]],
-  cartinaMuta: true
-};
-const LIVELLI_DI_EPOCA = [...new Set(Object.values(EPOCHE).flatMap(e => e.livelli))];
-let epoca = STORICHE[0]?.id ?? "oggi";
+let EPOCHE, LIVELLI_DI_EPOCA, epoca;
 const polbox = document.getElementById("polbox");
+function preparaEpoche() {
+  EPOCHE = {};
+  for (const e of STORICHE) EPOCHE[e.id] = {
+    pulsante: e.pulsante, storica: true,
+    livelli: e.livelli.map(l => l.id),
+    nomi: [`cartina:${e.id}`],
+    // i simboli (come «Altre città dell'epoca») sempre in fondo, dopo aree e linee
+    legenda: [["cammino", DATI.nome], ...e.cartina.stili.filter(s => s.legenda).sort((a, b) => (a.tipo === "punto") - (b.tipo === "punto")).map(s => [s, s.legenda])],
+    cartinaMuta: false
+  };
+  EPOCHE.oggi = {
+    pulsante: "Oggi", storica: false,
+    livelli: ["stati-fill", "borders-band", "borders", "borders-contested"],
+    nomi: ["moderni"],
+    legenda: [["cammino", DATI.nome], ["stati", "Stati toccati dal cammino"]],
+    cartinaMuta: true
+  };
+  LIVELLI_DI_EPOCA = [...new Set(Object.values(EPOCHE).flatMap(e => e.livelli))];
+  epoca = STORICHE[0]?.id ?? "oggi";
+  // i pulsanti delle epoche: le storiche in ordine di anno, poi «Oggi»
+  polbox.querySelector(".seg").replaceChildren(...Object.entries(EPOCHE).map(([id, e]) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.dataset.mode = id; b.textContent = e.pulsante; b.setAttribute("aria-pressed", "false");
+    b.addEventListener("click", () => setEpoca(id));
+    return b;
+  }));
+}
+preparaEpoche();
 // legenda spostata a mano da chi guarda: { x, y }, angolo in alto a sinistra in pixel dall'angolo della carta
 // (null: sta nel suo angolo e si sposta da sola); trascinamento in corso (vedi «Legenda mobile»)
 let legendaSpostata = null, trascinamentoLegenda = null;
-// i pulsanti delle epoche: le storiche in ordine di anno, poi «Oggi»
-for (const [id, e] of Object.entries(EPOCHE)) {
-  const b = document.createElement("button");
-  b.type = "button"; b.dataset.mode = id; b.textContent = e.pulsante; b.setAttribute("aria-pressed", "false");
-  polbox.querySelector(".seg").appendChild(b);
-}
 
 // "Cartina muta" toglie tutti i nomi dalla carta (i numeri delle tappe restano). Vale solo nelle
 // epoche che hanno l'interruttore in legenda; la scelta resta cambiando epoca.
@@ -1144,27 +1186,29 @@ function legenda(ep) {
   li.appendChild(b);
 }
 
-polbox.querySelectorAll(".seg button").forEach(b => b.addEventListener("click", () => setEpoca(b.dataset.mode)));
-
-
 /* ---------- Etichette geografiche ---------- */
 // nomi scritti a mano sulla carta, dal file del cammino: [classe, testo, posizione]
-const LABELS = DATI.etichette.map(e => [{ mare: "sea", fiume: "river", regione: "region" }[e.tipo], e.testo, e.coordinate]);
-const altreEtichette = []; // ostacoli per i nomi del mondo
+let LABELS;
+let altreEtichette = []; // ostacoli per i nomi del mondo
 // Un mare scritto a mano (con il nome di oggi) non compare nell'epoca storica la cui cartina dà un nome antico
 // alle stesse acque, cioè un mare solo «allora» a meno di 400 km: «Golfo Persico» e «Mare Inferiore» (2026-11-13).
 const kmTra = ([a, b], [c, d]) => {
   const R = Math.PI / 180, s = Math.sin((d - b) * R / 2) ** 2 + Math.cos(b * R) * Math.cos(d * R) * Math.sin((c - a) * R / 2) ** 2;
   return 12742 * Math.asin(Math.sqrt(s));
 };
-LABELS.forEach(([cls, txt, at]) => {
-  const el = document.createElement("div");
-  el.className = "geo-label " + cls; el.textContent = txt; el.setAttribute("aria-hidden", "true");
-  if (cls === "sea") el.dataset.nonIn = STORICHE.filter(e => e.cartina.nomi.some(([tipo, , lng, lat, , extra]) =>
-    tipo === "mare" && extra?.oggi === false && kmTra(at, [lng, lat]) < 400)).map(e => e.id).join(" ");
-  new maplibregl.Marker({ element: el, anchor: "center" }).setLngLat(at).addTo(map);
-  altreEtichette.push(el);
-});
+function mettiEtichette() {
+  altreEtichette.forEach(el => el.marker.remove());
+  LABELS = DATI.etichette.map(e => [{ mare: "sea", fiume: "river", regione: "region" }[e.tipo], e.testo, e.coordinate]);
+  altreEtichette = LABELS.map(([cls, txt, at]) => {
+    const el = document.createElement("div");
+    el.className = "geo-label " + cls; el.textContent = txt; el.setAttribute("aria-hidden", "true");
+    if (cls === "sea") el.dataset.nonIn = STORICHE.filter(e => e.cartina.nomi.some(([tipo, , lng, lat, , extra]) =>
+      tipo === "mare" && extra?.oggi === false && kmTra(at, [lng, lat]) < 400)).map(e => e.id).join(" ");
+    el.marker = new maplibregl.Marker({ element: el, anchor: "center" }).setLngLat(at).addTo(map);
+    return el;
+  });
+}
+mettiEtichette();
 
 /* ---------- Nomi di tutto il mondo ---------- */
 // Come in un atlante: ogni nome compare dallo zoom indicato in dati/mondo.js (già in ordine di
@@ -1184,7 +1228,6 @@ const CLASSI_MONDO = {
 // Nomi antichi e nomi di oggi non sono mai sulla carta insieme.
 const PRECEDENZA = ["regno", "stato1", "stato2", "stato3", "capitale-antica", "capitale", "regione-antica", "fiume", "oceano",
   "continente", "mare", "isola", "rilievo", "regione", "citta-antica", "citta", "vetta"];
-const giaScritti = new Set(LABELS.map(([, testo]) => testo.toLowerCase()));
 // Ogni voce: [tipo, nome, lng, lat, zoom] e, per le vette, la quota; per i nomi della cartina,
 // eventualmente { angolo: inclinazione in gradi come nella cartina, sotto: sottotitolo, oggi: false }.
 // Gruppi: "moderni" (solo "Oggi"), "cartina:<epoca>" (i nomi di una cartina, solo nella sua epoca),
@@ -1203,12 +1246,17 @@ function voce([tipo, nome, lng, lat, z, extra], daCartina) {
     conSimbolo: /^(capitale|citta|vetta|capitale-antica|citta-antica)$/.test(tipo)
   };
 }
-const mondo = [
-  ...MONDO.filter(([, nome]) => !giaScritti.has(nome.toLowerCase())).map(v => voce(v, false)),
-  ...STORICHE.flatMap(e => e.cartina.nomi.map(v => voce(v, e.id)))
-]
-  // a parità di precedenza, prima chi compare da più lontano (l'ordine di dati/mondo.js)
-  .sort((a, b) => PRECEDENZA.indexOf(a.tipo) - PRECEDENZA.indexOf(b.tipo));
+let mondo;
+function preparaNomi() {
+  const giaScritti = new Set(LABELS.map(([, testo]) => testo.toLowerCase()));
+  mondo = [
+    ...MONDO.filter(([, nome]) => !giaScritti.has(nome.toLowerCase())).map(v => voce(v, false)),
+    ...STORICHE.flatMap(e => e.cartina.nomi.map(v => voce(v, e.id)))
+  ]
+    // a parità di precedenza, prima chi compare da più lontano (l'ordine di dati/mondo.js)
+    .sort((a, b) => PRECEDENZA.indexOf(a.tipo) - PRECEDENZA.indexOf(b.tipo));
+}
+preparaNomi();
 const livelloNomi = document.createElement("div");
 livelloNomi.className = "livello-nomi"; livelloNomi.setAttribute("aria-hidden", "true");
 map.getCanvasContainer().appendChild(livelloNomi);
@@ -1315,20 +1363,22 @@ function statiDelCammino(features) {
   }
   return [...trovati];
 }
+let statiDiOggi = null;
+// gli Stati del cammino gialli e più coprenti degli altri, perché risaltino (anche loro più leggeri da vicino)
+function coloraStati() {
+  if (!statiDiOggi) return; // ancora in arrivo: si colorano quando ci sono
+  const delCammino = ["in", ["get", "n"], ["literal", statiDelCammino(statiDiOggi)]];
+  map.setPaintProperty("stati-fill", "fill-color", ["case", delCammino, COLORE_STATI_DEL_CAMMINO, COLORI_STATI]);
+  map.setPaintProperty("stati-fill", "fill-opacity", ["interpolate", ["linear"], ["zoom"],
+    1, ["case", delCammino, .62, .34], 5, ["case", delCammino, .55, .3], 7, ["case", delCammino, .4, .2], 8, ["case", delCammino, .32, .14]]);
+}
 leggiJSON(new URL("dati/stati.geojson", location.href)).then(dati => {
-  const attraversati = statiDelCammino(dati.features);
+  statiDiOggi = dati.features;
   const metti = () => {
     const sorgente = map.getSource("stati");
     if (!sorgente) { map.once("styledata", metti); return; }
     sorgente.setData(dati);
-    // gli Stati del cammino gialli e più coprenti degli altri, perché risaltino (anche loro più leggeri da vicino)
-    const delCammino = ["in", ["get", "n"], ["literal", attraversati]];
-    const colora = () => {
-      map.setPaintProperty("stati-fill", "fill-color", ["case", delCammino, COLORE_STATI_DEL_CAMMINO, COLORI_STATI]);
-      map.setPaintProperty("stati-fill", "fill-opacity", ["interpolate", ["linear"], ["zoom"],
-        1, ["case", delCammino, .62, .34], 5, ["case", delCammino, .55, .3], 7, ["case", delCammino, .4, .2], 8, ["case", delCammino, .32, .14]]);
-    };
-    try { colora(); } catch { map.once("load", colora); } // la carta non ha ancora finito di caricare lo stile
+    try { coloraStati(); } catch { map.once("load", coloraStati); } // la carta non ha ancora finito di caricare lo stile
   };
   metti();
   for (const f of dati.features) {
@@ -1720,16 +1770,24 @@ map.on("moveend", () => rifaiPostiStati());
 document.fonts.ready.then(() => { caratteriPronti = true; chiediDisposizione(); });
 
 /* ---------- Pin e popup ---------- */
-const pins = STOPS.map((s, i) => {
-  const el = document.createElement("button");
-  el.type = "button"; el.className = "pin future" + (s.secondaria ? " minor" : "");
-  el.setAttribute("aria-label", `Tappa ${i + 1}: ${s.name}`);
-  el.innerHTML = `<span class="pn">${i + 1}</span><span class="pl">${esc(s.short)}</span>`;
-  el.addEventListener("click", e => { e.stopPropagation(); go(INTRO.length + i); apriScheda(i); });
-  const richiamo = document.createElement("span"); richiamo.className = "richiamo"; el.prepend(richiamo);
-  el.marker = new maplibregl.Marker({ element: el, anchor: "left", offset: [-13, 0] }).setLngLat(s.at).addTo(map);
-  return el;
-});
+let pins = [];
+// di quanto ogni segnaposto è spostato dal suo luogo (in colonna), in pixel
+let spostamentoPin = [];
+function mettiPin() {
+  pins.forEach(p => p.marker.remove());
+  spostamentoPin = STOPS.map(() => [0, 0]);
+  pins = STOPS.map((s, i) => {
+    const el = document.createElement("button");
+    el.type = "button"; el.className = "pin future" + (s.secondaria ? " minor" : "");
+    el.setAttribute("aria-label", `Tappa ${i + 1}: ${s.name}`);
+    el.innerHTML = `<span class="pn">${i + 1}</span><span class="pl">${esc(s.short)}</span>`;
+    el.addEventListener("click", e => { e.stopPropagation(); go(INTRO.length + i); apriScheda(i); });
+    const richiamo = document.createElement("span"); richiamo.className = "richiamo"; el.prepend(richiamo);
+    el.marker = new maplibregl.Marker({ element: el, anchor: "left", offset: [-13, 0] }).setLngLat(s.at).addTo(map);
+    return el;
+  });
+}
+mettiPin();
 // Tappe vicine (in Canaan sono a 15-35 km l'una dall'altra): quando i segnaposto si sovrapporrebbero si
 // dispongono in colonna a destra del cammino, nell'ordine da nord a sud, ognuno con una linea di richiamo
 // verso il pallino sul suo luogo, come nella carta; avvicinandosi, appena c'è posto, tornano al loro luogo.
@@ -1796,8 +1854,6 @@ function distanziaPin() {
   }
   spostaFumetto();
 }
-// di quanto ogni segnaposto è spostato dal suo luogo (in colonna), in pixel
-const spostamentoPin = STOPS.map(() => [0, 0]);
 // Il fumetto indica il segnaposto della sua tappa dove è disegnato: se il segnaposto sta in colonna (Canaan), il
 // fumetto si sposta con lui e non lo copre (2026-11-14: prima indicava il luogo vero, e sul telefono copriva Mamre).
 // Le distanze dal segnaposto sono quelle del fumetto di MapLibre con offset 20 (14 in diagonale).
@@ -1814,7 +1870,9 @@ function spostaFumetto() {
 let cartaPronta = false;
 map.on("load", () => { cartaPronta = true; distanziaPin(); });
 map.on("move", () => { if (cartaPronta) distanziaPin(); });
-const popup = new maplibregl.Popup({ className: "stop-pop", offset: 20, closeOnClick: false, maxWidth: "260px" });
+// focusAfterOpen: il fumetto arriva dopo il volo e non deve prendere il fuoco a chi intanto usa il pannello (2026-12-22: la
+// tendina dei percorsi, aperta in quel momento, si richiudeva da sola, e con la tastiera si perdeva «Successiva»)
+const popup = new maplibregl.Popup({ className: "stop-pop", offset: 20, closeOnClick: false, focusAfterOpen: false, maxWidth: "260px" });
 // Il fumetto della tappa ha una struttura fissa: il nome della tappa e sotto «Oggi» con il luogo attuale e lo
 // Stato, dai dati (luogoAttuale: «Tell el-Muqayyar, Iraq meridionale»). Senza luogo attuale, solo il nome.
 // Se la legenda lo coprirebbe, la legenda cambia angolo (sistemaLegenda).
@@ -1828,12 +1886,15 @@ function apriFumetto(s) {
 
 /* ---------- Pannello ---------- */
 const stopsList = $("stops");
-STOPS.forEach((s, i) => {
-  const li = document.createElement("li");
-  li.innerHTML = `<button type="button"><span class="n">${i + 1}</span><span>${esc(s.name)}</span><span class="r">${esc(s.ref.split(";")[0])}</span></button>`;
-  li.firstChild.addEventListener("click", () => go(INTRO.length + i));
-  stopsList.appendChild(li);
-});
+function elencaTappe() {
+  stopsList.replaceChildren(...STOPS.map((s, i) => {
+    const li = document.createElement("li");
+    li.innerHTML = `<button type="button"><span class="n">${i + 1}</span><span>${esc(s.name)}</span><span class="r">${esc(s.ref.split(";")[0])}</span></button>`;
+    li.firstChild.addEventListener("click", () => go(INTRO.length + i));
+    return li;
+  }));
+}
+elencaTappe();
 
 let step = 0, anim = null, spin = true;
 
@@ -2038,7 +2099,13 @@ if (!SCALE.includes(accessibilita.scala)) {
 }
 applicaAccessibilita(accessibilita.maiuscolo || accessibilita.leggibile || accessibilita.scala !== 1);
 
+let testiMostrati = "";
 function setCard(k, t, w, r, x) {
+  // gli stessi testi non si riscrivono: passando da un percorso all'altro sul globo la descrizione resta, e un lettore di
+  // schermo non la rilegge
+  const testi = JSON.stringify([k, t, w, r, x]);
+  if (testi === testiMostrati) return;
+  testiMostrati = testi;
   $("kicker").textContent = k; $("title").textContent = t; $("text").textContent = x;
   $("where").innerHTML = "";
   if (w) { const a = document.createElement("span"); a.textContent = w; $("where").appendChild(a); }
@@ -2206,10 +2273,11 @@ function drawStage(si, animate) {
   anim = requestAnimationFrame(frame);
 }
 
-function go(n) {
+// fermo: la carta resta dov'è (sul globo, quando si sceglie un altro percorso)
+function go(n, fermo = false) {
   n = Math.max(0, Math.min(TOTAL - 1, n));
   const prev = step; step = n;
-  spin = n === 0;
+  if (!fermo) spin = n === 0;
   popup.remove();
   const si = n - INTRO.length;
 
@@ -2233,7 +2301,7 @@ function go(n) {
     const c = INTRO[n];
     setCard(c.kicker, c.title, c.where, c.ref, c.text);
     stopAnim(); map.setFilter("route-done", ["<", ["get", "i"], 0]); map.setFilter("route-done-casing", ["<", ["get", "i"], 0]);
-    if (n === 0) map.flyTo({ ...START, duration: 2600 });
+    if (n === 0) { if (!fermo) map.flyTo({ ...START, duration: 2600 }); }
     else inquadraCammino(prev === 0 ? 4200 : 2200);
   } else {
     const s = STOPS[si];
@@ -2249,7 +2317,7 @@ function go(n) {
       map.flyTo({ ...cameraLiberaDallaLegenda(intorno, padding(), isNarrow() ? 5.6 : 6.4), bearing: 0, duration: prev === 0 ? 4200 : 2400 });
     }
     setTimeout(() => {
-      if (step !== n || scheda.open) return; // con la scheda aperta il fumetto non serve
+      if (step !== n || STOPS[si] !== s || scheda.open) return; // un'altra tappa, o un altro percorso; con la scheda aperta il fumetto non serve
       apriFumetto(s);
     }, reduce ? 0 : 2300);
   }
@@ -2281,6 +2349,44 @@ document.addEventListener("keydown", e => {
   if (e.target.closest("input, textarea, select, .maplibregl-canvas") || document.querySelector("dialog[open]")) return;
   if (e.key === "ArrowRight") go(step + 1);
   if (e.key === "ArrowLeft") go(step - 1);
+});
+
+/* ---------- Da un percorso all'altro, senza ricaricare la pagina ---------- */
+// Scelto nella tendina o tornando «Indietro» con il browser (2026-12-22; prima si apriva un'altra pagina). Titolo,
+// descrizione, globo e satellite restano; dalla carta escono tappe, tracciato, cartine e nomi del percorso di prima ed
+// entrano quelli del nuovo. Si riparte sempre dal globo: se ci si è già, la carta non si muove.
+let ultimaScelta = 0;
+async function apriPercorso(id) {
+  const scelta = ++ultimaScelta;
+  if (id === DATI.id) return;
+  let nuovo;
+  // se i dati non arrivano, la pagina si ricarica al nuovo indirizzo e dice che cosa manca
+  try { nuovo = await leggiCammino(id); } catch { if (scelta === ultimaScelta) location.reload(); return; }
+  if (!cartaPronta) await new Promise(r => map.once("load", r));
+  if (scelta !== ultimaScelta) return; // nel frattempo se n'è scelto un altro
+  if (lente.open) lente.close();
+  if (scheda.open) scheda.close();
+  stopAnim(); popup.remove(); fumettoDi = -1;
+  STORICHE.forEach(e => e.livelli.forEach(l => map.removeLayer(l.id)));
+  sorgentiStoriche().forEach(([nome]) => map.removeSource(nome));
+
+  ({ dati: DATI, cartine: CARTINE, cartella: CARTELLA } = nuovo);
+  preparaTappe(); preparaTracciati(); STORICHE = epocheStoriche();
+  sorgentiStoriche().forEach(([nome, sorgente]) => map.addSource(nome, sorgente));
+  STORICHE.forEach(e => e.livelli.forEach(l => map.addLayer(l, "route-preview-casing"))); // sotto il cammino, come in style
+  map.getSource("route").setData(fc(routeFeatures));
+  map.getSource("frecce").setData(fc(frecceFeatures));
+  coloraStati();
+  intestazione(); preparaEpoche(); mettiEtichette(); preparaNomi(); mettiPin(); elencaTappe();
+  rifaiNomiSullaCarta();
+  go(0, step === 0);
+  distanziaPin();
+  // la legenda spostata a mano resta dov'è, ma può essere diventata più grande
+  if (legendaSpostata && STOPS.length) mettiLegenda(legendaSpostata.x, legendaSpostata.y);
+}
+addEventListener("popstate", () => {
+  const id = idRichiesto();
+  if (id === DATI.id || id === PADRE?.id || PERCORSI.some(c => c.id === id)) apriPercorso(id); else location.reload();
 });
 
 /* ---------- Zoom e rotazione iniziale ---------- */
